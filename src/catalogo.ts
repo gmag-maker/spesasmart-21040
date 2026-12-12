@@ -43,6 +43,8 @@ export interface Abbinamento {
 }
 
 export const CHIAVE_URL_CATALOGO = 'spesasmart_catalogo_url';
+// catalogo pubblicato dal raccoglitore su GitHub (usato se non se ne imposta un altro)
+export const URL_CATALOGO_PREDEFINITO = 'https://raw.githubusercontent.com/gmag-maker/spesasmart-21040/main/data/catalogo.json';
 const CHIAVE_CACHE = 'spesasmart_catalogo_cache';
 
 // ---------- normalizzazione ----------
@@ -205,7 +207,7 @@ function valido(d: any): d is Catalogo {
 // Ordine: indirizzo impostato nell'app -> /api/catalogo (server) -> /catalogo.json -> copia salvata sul telefono
 export async function caricaCatalogo(): Promise<{ catalogo: Catalogo | null; origine: string; errore?: string }> {
   const tentativi: Array<[string, string]> = [];
-  const personale = urlCatalogoSalvato();
+  const personale = urlCatalogoSalvato() || URL_CATALOGO_PREDEFINITO;
   if (personale) tentativi.push([personale + (personale.includes('?') ? '&' : '?') + 't=' + Date.now(), 'indirizzo impostato']);
   tentativi.push(['/api/catalogo', 'server app']);
   tentativi.push(['/catalogo.json', 'file app']);
