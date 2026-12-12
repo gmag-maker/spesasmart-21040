@@ -61,3 +61,16 @@ test('robots.txt', () => {
   assert.equal(consentito(regole, 'https://x.it/cart/123'), false);
   assert.equal(consentito(regole, 'https://x.it/cart/pubblico'), true);
 });
+
+import { pulisciNome } from '../estrattori.mjs';
+
+test('pulizia nomi', () => {
+  assert.equal(pulisciNome('Mutti Mutti Passata di Pomodoro 800 g'), 'Mutti Passata di Pomodoro 800 g');
+  assert.equal(pulisciNome('Polenghi Lombardo Polenghi Lombardo Latte'), 'Polenghi Lombardo Latte');
+  assert.equal(pulisciNome('ImmagineOLIO EXTRAVERGINE'), 'OLIO EXTRAVERGINE');
+});
+
+test('prezzi in centesimi nelle risposte JSON', () => {
+  const r = daJson({ items: [{ name: 'Mascarpone', price: 369 }, { name: 'Latte', price: 119 }, { name: 'Pollo', price: 399 }] });
+  assert.deepEqual(r.map(p => p.prezzo).sort(), [1.19, 3.69, 3.99]);
+});
