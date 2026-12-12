@@ -1,0 +1,247 @@
+// Funzioni pure di estrazione e normalizzazione (testabili senza browser).
+
+export function parsePrezzo(v) {
+  if (v == null) return null;
+  if (typeof v === 'number') return isFinite(v) && v > 0 ? round2(v) : null;
+  if (typeof v === 'object') {
+    for (const k of ['value', 'amount', 'price', 'prezzo', 'formattedValue', 'centAmount']) {
+      if (v[k] != null) {
+        const p = parsePrezzo(v[k]);
+        if (p != null) return k === 'centAmount' ? round2(p / 100) : p;
+      }
+    }
+    return null;
+  }
+  let s = String(v).replace(/ /g, ' ').trim();
+  const m = s.match(/(\d{1,4}(?:[.\s]\d{3})*(?:[.,]\d{1,2})|\d{1,4})/);
+  if (!m) return null;
+  let n = m[1].replace(/\s/g, '');
+  if (/,\d{1,2}$/.test(n)) n = n.replace(/\./g, '').replace(',', '.');
+  else if (/\.\d{3}$/.test(n)) n = n.replace(/\./g, '');
+  const num = parseFloat(n);
+  return isFinite(num) && num > 0 ? round2(num) : null;
+}
+
+export function round2(n) { return Math.round(n * 100) / 100; }
+
+const UNITA = {
+  kg: ['kg', 1000, 'g'], g: ['g', 1, 'g'], gr: ['g', 1, 'g'], hg: ['g', 100, 'g'],
+  l: ['l', 1000, 'ml'], lt: ['l', 1000, 'ml'], litri: ['l', 1000, 'ml'], litro: ['l', 1000, 'ml'],
+  ml: ['ml', 1, 'ml'], cl: ['ml', 10, 'ml'],
+  pz: ['pz', 1, 'pz'], pezzi: ['pz', 1, 'pz'], rotoli: ['pz', 1, 'pz'], uova: ['pz', 1, 'pz'], capsule: ['pz', 1, 'pz'], lavaggi: ['pz', 1, 'pz']
+};
+
+// "6x1,5 l" -> { base: 9000, dim: 'ml' } ; "500 g" -> { base: 500, dim: 'g' }
+export function parseFormato(testo) {
+  if (!testo) return null;
+  const s = String(testo).toLowerCase().replace(/,/g, '.');
+  const re = /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|gr|g|hg|litri|litro|lt|l|ml|cl|pz|pezzi|rotoli|uova|capsule|lavaggi)\b/g;
+  let m, best = null;
+  while ((m = re.exec(s))) {
+    const mult = m[1] ? parseInt(m[1], 10) : 1;
+    const q = parseFloat(m[2]);
+    const [, fattore, dim] = UNITA[m[3]];
+    const base = mult * q * fattore;
+    if (base > 0) best = { base, dim, testo: m[0].trim() };
+  }
+  return best;
+}
+
+export function prezzoUnitario(prezzo, formato) {
+  if (!prezzo || !formato) return null;
+  if (formato.dim === 'g') return { valore: round2(prezzo / formato.base * 1000), unita: '€/kg' };
+  if (formato.dim === 'ml') return { valore: round2(prezzo / formato.base * 1000), unita: '€/l' };
+  if (formato.dim === 'pz') return { valore: round2(prezzo / formato.base), unita: '€/pz' };
+  return null;
+}
+
+export function normalizza(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const STOP = new Set(['di', 'da', 'del', 'della', 'dei', 'delle', 'al', 'alla', 'con', 'in', 'e', 'per', 'il', 'la', 'lo', 'le', 'gli', 'un', 'una', 'x', 'g', 'kg', 'ml', 'l', 'pz', 'gr', 'cl']);
+export function tokens(s) {
+  return normalizza(s).split(' ').filter(t => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t));
+}
+
+// Somiglianza: quota di token della richiesta presenti (anche per radice) nel nome trovato
+export function somiglianza(richiesta, nome) {
+  const q = tokens(richiesta);
+  const n = tokens(nome);
+  if (q.length === 0 || n.length === 0) return 0;
+  let hit = 0;
+  for (const t of q) {
+    const r = t.slice(0, Math.min(5, t.length));
+    if (n.some(x => x === t || (r.length >= 4 && x.startsWith(r)))) hit++;
+  }
+  return hit / q.length;
+}
+
+// Date tipo "dal 08/12 al 14/12", "fino al 14/12/2026", "valido fino al 14.12"
+export function parseValidita(testo, oggi = new Date()) {
+  if (!testo) return null;
+  const s = String(testo).toLowerCase();
+  const m = s.match(/\b(?:fino\s+al|al|entro\s+il|scade\s+il|valid[oa]\s+fino\s+al)\s+(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?/);
+  if (!m) return null;
+  const d = parseInt(m[1], 10), mo = parseInt(m[2], 10) - 1;
+  let y = m[3] ? parseInt(m[3], 10) : oggi.getFullYear();
+  if (y < 100) y += 2000;
+  const dt = new Date(Date.UTC(y, mo, d, 21, 59, 0));
+  if (!m[3] && dt.getTime() < oggi.getTime() - 60 * 86400000) dt.setUTCFullYear(y + 1);
+  if (isNaN(dt.getTime()) || mo > 11 || d > 31) return null;
+  return dt.toISOString();
+}
+
+// --- JSON-LD (schema.org Product/Offer) ---
+export function daJsonLd(html) {
+  const out = [];
+  const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    let data;
+    try { data = JSON.parse(m[1].trim()); } catch { continue; }
+    visitaLd(data, out);
+  }
+  return out;
+}
+
+function visitaLd(node, out) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) { node.forEach(n => visitaLd(n, out)); return; }
+  const tipo = [].concat(node['@type'] || []).map(String);
+  if (tipo.includes('Product') && node.name) {
+    const offers = [].concat(node.offers || []);
+    const off = offers[0] || {};
+    const prezzo = parsePrezzo(off.price ?? off.lowPrice ?? off.priceSpecification?.price);
+    if (prezzo) {
+      out.push({
+        nome: String(node.name),
+        marca: typeof node.brand === 'object' ? node.brand?.name : node.brand || null,
+        prezzo,
+        prezzoPieno: null,
+        validoFino: off.priceValidUntil ? new Date(off.priceValidUntil).toISOString() : null,
+        url: node.url || off.url || null,
+        origine: 'json-ld'
+      });
+    }
+  }
+  for (const k of ['@graph', 'itemListElement', 'item', 'mainEntity']) if (node[k]) visitaLd(node[k], out);
+}
+
+// --- Ricerca generica dentro JSON (risposte di rete, __NEXT_DATA__, __NUXT__ ecc.) ---
+const CHIAVI_NOME = ['name', 'nome', 'title', 'productName', 'displayName', 'description', 'descrizione', 'label'];
+const CHIAVI_PREZZO = ['price', 'prezzo', 'finalPrice', 'salePrice', 'currentPrice', 'sellingPrice', 'promoPrice', 'discountedPrice', 'priceValue', 'prezzoFinale', 'prezzoScontato', 'prezzoPromo', 'netPrice'];
+const CHIAVI_PIENO = ['oldPrice', 'listPrice', 'regularPrice', 'originalPrice', 'basePrice', 'fullPrice', 'prezzoPieno', 'prezzoListino', 'strikePrice', 'crossedPrice', 'previousPrice'];
+const CHIAVI_MARCA = ['brand', 'marca', 'brandName', 'manufacturer'];
+const CHIAVI_FINE = ['endDate', 'validTo', 'validUntil', 'dateTo', 'promoEndDate', 'dataFine', 'priceValidUntil', 'endValidityDate'];
+const CHIAVI_URL = ['url', 'link', 'href', 'canonicalUrl', 'productUrl', 'slug'];
+
+function primo(obj, chiavi) {
+  for (const k of chiavi) if (obj[k] != null && obj[k] !== '') return obj[k];
+  // ricerca case-insensitive
+  const lower = Object.keys(obj).reduce((a, k) => (a[k.toLowerCase()] = k, a), {});
+  for (const k of chiavi) { const r = lower[k.toLowerCase()]; if (r && obj[r] != null && obj[r] !== '') return obj[r]; }
+  return null;
+}
+
+export function daJson(data, limite = 3000) {
+  const out = [];
+  const visti = new Set();
+  const stack = [data];
+  let passi = 0;
+  while (stack.length && passi++ < 200000 && out.length < limite) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object' || visti.has(node)) continue;
+    visti.add(node);
+    if (Array.isArray(node)) { for (const n of node) stack.push(n); continue; }
+    const nomeRaw = primo(node, CHIAVI_NOME);
+    const prezzoRaw = primo(node, CHIAVI_PREZZO);
+    if (typeof nomeRaw === 'string' && nomeRaw.length >= 3 && nomeRaw.length <= 200 && prezzoRaw != null) {
+      const prezzo = parsePrezzo(prezzoRaw);
+      if (prezzo && prezzo < 1000) {
+        const pieno = parsePrezzo(primo(node, CHIAVI_PIENO));
+        let marca = primo(node, CHIAVI_MARCA);
+        if (marca && typeof marca === 'object') marca = marca.name || marca.nome || null;
+        const fine = primo(node, CHIAVI_FINE);
+        let url = primo(node, CHIAVI_URL);
+        if (url && typeof url !== 'string') url = null;
+        const formatoRaw = primo(node, ['packaging', 'formato', 'size', 'weight', 'grammatura', 'contenuto', 'quantity', 'packageSize', 'netContent']);
+        out.push({
+          nome: nomeRaw.replace(/\s+/g, ' ').trim(),
+          marca: typeof marca === 'string' ? marca : null,
+          formato: typeof formatoRaw === 'string' || typeof formatoRaw === 'number' ? String(formatoRaw) : null,
+          prezzo: pieno && pieno < prezzo ? pieno : prezzo,
+          prezzoPieno: pieno && pieno > prezzo ? pieno : (pieno && pieno < prezzo ? prezzo : null),
+          validoFino: fine ? safeIso(fine) : null,
+          url,
+          origine: 'json'
+        });
+      }
+    }
+    for (const v of Object.values(node)) if (v && typeof v === 'object') stack.push(v);
+  }
+  return out;
+}
+
+function safeIso(v) {
+  const d = new Date(v);
+  if (!isNaN(d.getTime())) return d.toISOString();
+  return parseValidita('fino al ' + v);
+}
+
+// Estrae JSON incorporati nell'HTML (__NEXT_DATA__, __NUXT_DATA__, window.__INITIAL_STATE__ ...)
+export function jsonIncorporati(html) {
+  const out = [];
+  const re = /<script[^>]*(?:id=["'](?:__NEXT_DATA__|__NUXT_DATA__|__APOLLO_STATE__)["']|type=["']application\/json["'])[^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    try { out.push(JSON.parse(m[1])); } catch { /* ignora */ }
+  }
+  const re2 = /window\.(?:__INITIAL_STATE__|__PRELOADED_STATE__|__NUXT__|__STATE__)\s*=\s*(\{[\s\S]*?\});?\s*<\/script>/gi;
+  while ((m = re2.exec(html))) {
+    try { out.push(JSON.parse(m[1])); } catch { /* non JSON puro */ }
+  }
+  return out;
+}
+
+// Pulisce, completa e deduplica i prodotti trovati
+export function completa(prodotti, { insegna, rilevatoIl, base, query, validitaPagina }) {
+  const mappa = new Map();
+  for (const p of prodotti) {
+    if (!p || !p.nome || !p.prezzo) continue;
+    const nome = p.nome.replace(/\s+/g, ' ').trim();
+    if (nome.length < 3 || /^(aggiungi|scopri|vedi|acquista|carrello)/i.test(nome)) continue;
+    const formato = p.origine === 'dom'
+      ? (parseFormato(nome) || parseFormato(p.formato))
+      : (parseFormato(p.formato) || parseFormato(nome));
+    if (p.origine === 'dom') p.formato = null;
+    const pu = prezzoUnitario(p.prezzo, formato);
+    let url = p.url || null;
+    if (url && base) { try { url = new URL(url, base).href; } catch { url = null; } }
+    const inOfferta = !!(p.prezzoPieno && p.prezzoPieno > p.prezzo) || !!p.inOfferta;
+    const rec = {
+      insegna,
+      nome,
+      marca: p.marca || null,
+      formato: formato ? formato.testo : (p.formato || null),
+      prezzo: p.prezzo,
+      prezzoPieno: inOfferta ? (p.prezzoPieno || null) : null,
+      inOfferta,
+      prezzoUnitario: p.prezzoUnitario || (pu ? pu.valore : null),
+      unitaPrezzoUnitario: p.unitaPrezzoUnitario || (pu ? pu.unita : null),
+      validoFino: p.validoFino || (inOfferta ? validitaPagina || null : null),
+      url,
+      fonte: p.origine || 'pagina',
+      query: query || null,
+      rilevatoIl
+    };
+    const k = normalizza(nome) + '|' + rec.prezzo;
+    if (!mappa.has(k)) mappa.set(k, rec);
+  }
+  return [...mappa.values()];
+}

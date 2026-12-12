@@ -1,0 +1,135 @@
+// Configurazione delle 12 insegne nel raggio di 10 km da Gornate Olona (21040).
+// Il nome "insegna" deve coincidere con quello usato nell'app (SUPERMARKETS_LIST).
+//
+// Campi:
+//  home         pagina di partenza
+//  ricerca      'url'   -> usa urlRicerca con {q}
+//               'campo' -> apre la home, trova la casella di ricerca e la compila
+//               false   -> nessuna ricerca (solo offerte)
+//  urlRicerca   modello con {q}; se dà 0 risultati si prova la casella di ricerca
+//  offerte      pagine offerte/volantino note (si leggono tutte)
+//  scopriOfferte se true, dalla home segue i link che contengono le parole chiave delle offerte
+//  cap          CAP da inserire se il sito chiede il punto vendita
+//  attivo       false per saltarla
+//
+// Gli URL sono il punto di partenza: se un sito cambia, basta correggerli qui.
+
+export const PAROLE_OFFERTE = ['offerte', 'volantino', 'promozioni', 'promo', 'sconti', 'in offerta', 'prezzi bassi'];
+
+export const INSEGNE = [
+  {
+    insegna: 'Tigros',
+    home: 'https://www.tigros.it/',
+    ricerca: 'campo',
+    offerte: [],
+    scopriOfferte: true,
+    cap: '21043',
+    attivo: true,
+    note: 'Spesa online (Drive/@Casa): catalogo completo con prezzi.'
+  },
+  {
+    insegna: 'Esselunga',
+    home: 'https://www.esselunga.it/',
+    ricerca: false,
+    offerte: [],
+    scopriOfferte: true,
+    cap: '21040',
+    attivo: true,
+    note: 'Il catalogo completo (spesaonline) richiede accesso: si leggono solo le offerte pubbliche.'
+  },
+  {
+    insegna: 'Lidl',
+    home: 'https://www.lidl.it/',
+    ricerca: 'url',
+    urlRicerca: 'https://www.lidl.it/q/search?q={q}',
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'Offerte settimanali (nuove ogni lunedì).'
+  },
+  {
+    insegna: 'Acqua e Sapone',
+    home: 'https://www.acquaesapone.it/',
+    ricerca: 'campo',
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'Volantino spesso solo come immagini: resa probabilmente bassa.'
+  },
+  {
+    insegna: 'Penny',
+    home: 'https://www.penny.it/',
+    ricerca: false,
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'Solo offerte.'
+  },
+  {
+    insegna: 'MD',
+    home: 'https://www.mdspa.it/',
+    ricerca: false,
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'Solo offerte / volantino.'
+  },
+  {
+    insegna: 'Unes / U2',
+    home: 'https://www.unes.it/',
+    ricerca: 'campo',
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'Volantino; eventuale spesa online.'
+  },
+  {
+    insegna: 'Carrefour Market',
+    home: 'https://www.carrefour.it/',
+    ricerca: 'url',
+    urlRicerca: 'https://www.carrefour.it/search?q={q}',
+    offerte: [],
+    scopriOfferte: true,
+    cap: '21040',
+    attivo: true,
+    note: 'Spesa online: i prezzi possono dipendere dal punto vendita scelto.'
+  },
+  {
+    insegna: 'Iper La grande i',
+    home: 'https://www.iper.it/',
+    ricerca: 'campo',
+    offerte: [],
+    scopriOfferte: true,
+    cap: '21054',
+    attivo: true,
+    note: 'Spesa online IperDrive.'
+  },
+  {
+    insegna: 'Eurospin',
+    home: 'https://www.eurospin.it/',
+    ricerca: false,
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'Solo offerte / volantino.'
+  },
+  {
+    insegna: 'Aldi',
+    home: 'https://www.aldi.it/',
+    ricerca: 'campo',
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'Offerte settimanali e parte dell\'assortimento.'
+  },
+  {
+    insegna: 'Bennet',
+    home: 'https://www.bennet.com/',
+    ricerca: 'campo',
+    offerte: [],
+    scopriOfferte: true,
+    cap: '21049',
+    attivo: true,
+    note: 'Volantino e spesa online (dove attiva).'
+  }
+];

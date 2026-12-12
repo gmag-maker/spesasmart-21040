@@ -1,0 +1,18 @@
+# Prodotti abituali da cercare sui siti con spesa online (uno per riga).
+# Scrivi come lo cercheresti sul sito: nome + marca, senza quantità.
+# Le righe che iniziano con # sono ignorate.
+# Dall'app puoi copiare la lista corrente con il pulsante "Copia per il raccoglitore".
+latte intero parmalat
+spaghetti barilla
+passata di pomodoro mutti
+petto di pollo
+olio extravergine di oliva
+mele golden
+caffè macinato lavazza
+biscotti mulino bianco
+carta igienica regina
+acqua naturale levissima
+latte zymil
+yogurt greco fage
+uova
+pane in cassetta mulino bianco

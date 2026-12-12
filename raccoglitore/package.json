@@ -1,0 +1,15 @@
+{
+  "name": "spesasmart-raccoglitore",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Fase 1 di SpesaSmart 21040: raccolta prezzi e offerte dai siti dei supermercati, senza API",
+  "scripts": {
+    "raccogli": "node raccogli.mjs",
+    "diagnosi": "node raccogli.mjs --diagnosi",
+    "test": "node --test test/estrattori.test.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.49.0"
+  }
+}
