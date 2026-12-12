@@ -1,0 +1,5 @@
+{"data":{"products":[
+ {"id":1,"name":"Latte intero fresco Parmalat 1 l","brand":{"name":"Parmalat"},"price":{"value":1.69},"listPrice":1.89,"url":"/p/latte"},
+ {"id":2,"name":"Caffè macinato Lavazza Qualità Rossa 250 g","brand":"Lavazza","price":"3,49","url":"/p/caffe"},
+ {"id":3,"name":"Spugne cucina 3 pz","price":1.2}
+]}}
