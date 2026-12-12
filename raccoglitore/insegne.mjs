@@ -53,8 +53,8 @@ export const INSEGNE = [
     ricerca: 'campo',
     offerte: [],
     scopriOfferte: true,
-    attivo: true,
-    note: 'Volantino spesso solo come immagini: resa probabilmente bassa.'
+    attivo: false,
+    note: 'Il sito risponde 403 agli accessi automatici (verificato il 12/12/2026): prezzi da inserire a mano.'
   },
   {
     insegna: 'Penny',
@@ -71,8 +71,8 @@ export const INSEGNE = [
     ricerca: false,
     offerte: [],
     scopriOfferte: true,
-    attivo: true,
-    note: 'Solo offerte / volantino.'
+    attivo: false,
+    note: 'Volantino solo come immagini (verificato il 12/12/2026): prezzi da inserire a mano.'
   },
   {
     insegna: 'Unes / U2',
@@ -80,8 +80,8 @@ export const INSEGNE = [
     ricerca: 'campo',
     offerte: [],
     scopriOfferte: true,
-    attivo: true,
-    note: 'Volantino; eventuale spesa online.'
+    attivo: false,
+    note: 'Volantino solo come immagini (verificato il 12/12/2026): prezzi da inserire a mano.'
   },
   {
     insegna: 'Carrefour Market',
@@ -102,8 +102,8 @@ export const INSEGNE = [
     offerte: [],
     scopriOfferte: true,
     cap: '21054',
-    attivo: true,
-    note: 'IperDrive mostra i prezzi solo dopo la scelta del punto vendita: resa probabilmente bassa.'
+    attivo: false,
+    note: 'IperDrive mostra i prezzi solo dopo la scelta del punto vendita e il volantino è a immagini (verificato il 12/12/2026): prezzi da inserire a mano.'
   },
   {
     insegna: 'Eurospin',
@@ -130,7 +130,7 @@ export const INSEGNE = [
     offerte: ['https://www.bennet.com/promotions'],
     scopriOfferte: true,
     cap: '21049',
-    attivo: true,
-    note: 'Volantino e spesa online (dove attiva).'
+    attivo: false,
+    note: 'Il sito blocca gli accessi automatici (403 Access Denied, verificato il 12/12/2026): prezzi da inserire a mano.'
   }
 ];
