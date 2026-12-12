@@ -30,8 +30,11 @@ import {
   Settings,
   Navigation,
   Route,
-  Crosshair
+  Crosshair,
+  Users,
+  Share2
 } from 'lucide-react';
+import * as Condivisa from './condivisa';
 import {
   type Negozio,
   type Posizione,
@@ -495,6 +498,125 @@ export default function App() {
   };
 
   const prodottoInputRef = useRef<HTMLInputElement>(null);
+
+  // ---- lista comune (più telefoni, stesso codice) ----
+  const [codiceLista, setCodiceLista] = useState<string>(() => Condivisa.codiceDaIndirizzo() || Condivisa.codiceSalvato());
+  const [statoLista, setStatoLista] = useState<string>('');
+  const baseLista = useRef<Condivisa.DatiLista | null>(null);   // ultima versione uguale su tutti i telefoni
+  const versioneLista = useRef<number | null>(null);
+  const inSalvataggio = useRef(false);
+  const datiLocali: Condivisa.DatiLista = { titolo: listTitle, articoli };
+  const datiLocaliRef = useRef(datiLocali);
+  datiLocaliRef.current = datiLocali;
+
+  const applicaRemota = (r: Condivisa.Remota) => {
+    baseLista.current = r.dati;
+    versioneLista.current = r.versione;
+    if (!Condivisa.datiUguali(r.dati, datiLocaliRef.current)) {
+      setArticoli(r.dati.articoli.map(migrateArticolo));
+      setListTitle(r.dati.titolo);
+      setConfronti(null);
+    }
+  };
+
+  const sincronizza = async () => {
+    if (!codiceLista || inSalvataggio.current) return;
+    inSalvataggio.current = true;
+    try {
+      const locale = datiLocaliRef.current;
+      if (baseLista.current && Condivisa.datiUguali(locale, baseLista.current)) {
+        // niente da inviare: controlla se l'altro telefono ha cambiato qualcosa
+        const r = await Condivisa.leggi(codiceLista);
+        if (r && r.versione !== versioneLista.current) applicaRemota(r);
+      } else {
+        let esito = await Condivisa.salva(codiceLista, locale, versioneLista.current);
+        if (!esito.ok) {
+          // modificata anche sull'altro telefono: si uniscono le due versioni e si riprova
+          const remota = esito.remota;
+          const unita: Condivisa.DatiLista = {
+            titolo: locale.titolo !== (baseLista.current?.titolo ?? locale.titolo) ? locale.titolo : remota.dati.titolo,
+            articoli: Condivisa.unisci(baseLista.current?.articoli || [], locale.articoli, remota.dati.articoli)
+          };
+          esito = await Condivisa.salva(codiceLista, unita, remota.versione);
+          if (esito.ok) applicaRemota({ dati: unita, versione: esito.versione });
+          else applicaRemota(esito.remota);
+        } else {
+          baseLista.current = locale;
+          versioneLista.current = esito.versione;
+        }
+      }
+      setStatoLista(`Lista comune aggiornata alle ${new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`);
+    } catch (e: any) {
+      setStatoLista(`${e?.message || 'Lista comune non raggiungibile'}: riprovo tra poco.`);
+    } finally {
+      inSalvataggio.current = false;
+    }
+  };
+
+  // all'avvio o quando si entra in una lista: prima si legge la versione comune
+  useEffect(() => {
+    if (!codiceLista) return;
+    Condivisa.salvaCodice(codiceLista);
+    let annullato = false;
+    (async () => {
+      try {
+        const r = await Condivisa.leggi(codiceLista);
+        if (annullato) return;
+        if (r) {
+          // si adotta la lista comune; le modifiche successive partono da qui
+          applicaRemota(r);
+          setStatoLista('Lista comune caricata.');
+        } else {
+          // lista nuova: si pubblica quella di questo telefono
+          baseLista.current = null;
+          versioneLista.current = null;
+          await sincronizza();
+        }
+      } catch (e: any) {
+        setStatoLista(`${e?.message || 'Lista comune non raggiungibile'}`);
+      }
+    })();
+    const ogni = window.setInterval(() => { if (document.visibilityState === 'visible') sincronizza(); }, 10000);
+    const alRitorno = () => { if (document.visibilityState === 'visible') sincronizza(); };
+    document.addEventListener('visibilitychange', alRitorno);
+    return () => { annullato = true; clearInterval(ogni); document.removeEventListener('visibilitychange', alRitorno); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [codiceLista]);
+
+  // modifiche fatte qui: si inviano dopo un attimo
+  useEffect(() => {
+    // prima della lettura iniziale non si invia nulla (si sovrascriverebbe la lista comune)
+    if (!codiceLista || versioneLista.current === null) return;
+    if (baseLista.current && Condivisa.datiUguali(datiLocali, baseLista.current)) return;
+    const t = window.setTimeout(sincronizza, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [articoli, listTitle, codiceLista]);
+
+  const creaListaComune = () => {
+    baseLista.current = null;
+    versioneLista.current = null;
+    setStatoLista('Creo la lista comune…');
+    setCodiceLista(Condivisa.nuovoCodice());
+  };
+
+  const condividiLista = async () => {
+    const link = Condivisa.linkCondivisione(codiceLista);
+    const testo = 'Apri la nostra lista della spesa comune su SpesaSmart:';
+    try {
+      if (navigator.share) { await navigator.share({ title: 'SpesaSmart', text: testo, url: link }); return; }
+    } catch { /* annullato */ }
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${testo} ${link}`)}`, '_blank', 'noopener');
+  };
+
+  const esciListaComune = () => {
+    if (!confirm('Smettere di usare la lista comune su questo telefono? La lista resta qui, ma non si aggiornerà più con l\'altro telefono.')) return;
+    Condivisa.salvaCodice('');
+    setCodiceLista('');
+    setStatoLista('');
+    baseLista.current = null;
+    versioneLista.current = null;
+  };
 
   // Add manual article
   const aggiungiArticolo = (e: React.FormEvent) => {
@@ -1131,6 +1253,40 @@ export default function App() {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Lista comune */}
+        <div className="bg-white rounded-2xl p-4 border border-emerald-200 space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Users className="w-5 h-5 text-primario shrink-0" />
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {codiceLista ? 'Lista comune attiva' : 'Lista comune'}
+                </h3>
+                <p className="text-xs text-slate-600">
+                  {codiceLista
+                    ? 'Chi apre il link vede e modifica questa stessa lista, in tempo reale.'
+                    : 'Usa la stessa lista su due telefoni: chi la apre dal link vede le stesse modifiche.'}
+                </p>
+              </div>
+            </div>
+            {codiceLista ? (
+              <div className="flex gap-2">
+                <button onClick={condividiLista} className="bg-primario hover:bg-primario-scuro text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center gap-2">
+                  <Share2 className="w-4 h-4 text-amber-300" /> Invia il link
+                </button>
+                <button onClick={esciListaComune} className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2.5 px-3 rounded-xl text-sm">
+                  Esci
+                </button>
+              </div>
+            ) : (
+              <button onClick={creaListaComune} className="bg-primario hover:bg-primario-scuro text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center gap-2">
+                <Users className="w-4 h-4 text-amber-300" /> Crea lista comune
+              </button>
+            )}
+          </div>
+          {statoLista && <p className="text-xs text-slate-600">{statoLista}</p>}
         </div>
 
         {/* Section 1: List Input & OCR */}

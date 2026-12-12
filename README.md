@@ -11,6 +11,10 @@ vicini a te, e calcola il giro spesa più conveniente contando anche i km. Grati
   mercoledì e venerdì con GitHub Actions. I prezzi si possono anche inserire a mano.
 - **Giro spesa**: sceglie fino a 4 negozi, l'ordine di visita e cosa comprare in ciascuno,
   minimizzando spesa + km × costo al km. Il percorso si apre in Google Maps.
+- **Lista comune**: "Crea lista comune" genera un link segreto da mandare (es. su WhatsApp);
+  chi lo apre usa la stessa lista, aggiornata ogni 10 secondi. I dati stanno su Supabase
+  (piano gratuito, progetto `spesasmart`): tabella `liste`, leggibile solo con il codice
+  tramite le funzioni `leggi_lista` e `salva_lista`. Chi ha il link può modificare la lista.
 - **Foto della lista** (facoltativa): con una chiave Gemini del piano gratuito e il server avviato.
   Sulla versione pubblicata su GitHub Pages la lista si scrive a mano.
 
