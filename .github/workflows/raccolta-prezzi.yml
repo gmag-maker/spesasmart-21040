@@ -42,11 +42,14 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Raccogli prezzi
+        env:
+          DIAGNOSI: ${{ inputs.diagnosi }}
+          SOLO: ${{ inputs.solo }}
         run: |
-          ARGS=""
-          if [ "${{ inputs.diagnosi }}" = "true" ]; then ARGS="$ARGS --diagnosi"; fi
-          if [ -n "${{ inputs.solo }}" ]; then ARGS="$ARGS --solo=${{ inputs.solo }}"; fi
-          node raccogli.mjs $ARGS
+          ARGS=()
+          if [ "$DIAGNOSI" = "true" ]; then ARGS+=("--diagnosi"); fi
+          if [ -n "$SOLO" ]; then ARGS+=("--solo=$SOLO"); fi
+          node raccogli.mjs "${ARGS[@]}"
 
       - name: Rapporto nel riepilogo dell'esecuzione
         if: always()

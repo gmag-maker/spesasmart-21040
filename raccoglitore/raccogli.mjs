@@ -373,6 +373,11 @@ function scriviRapporto(file, catalogo, rapporti) {
 async function main() {
   const prodottiLista = leggiProdotti();
   const insegne = insegneConfig.filter(c => c.attivo !== false && (!SOLO || SOLO.includes(c.insegna.toLowerCase())));
+  if (insegne.length === 0) {
+    const disattivate = insegneConfig.filter(c => c.attivo === false).map(c => c.insegna).join(', ');
+    console.error(`Nessuna insegna attiva da raccogliere (--solo=${SOLO ? SOLO.join(',') : ''}). Disattivate: ${disattivate}`);
+    process.exit(1);
+  }
   console.log(`Insegne: ${insegne.map(i => i.insegna).join(', ')}`);
   console.log(`Prodotti da cercare: ${prodottiLista.length}${DIAGNOSI ? ' — modalità diagnosi' : ''}`);
 
