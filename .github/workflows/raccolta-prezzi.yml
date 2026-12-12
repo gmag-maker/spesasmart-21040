@@ -1,0 +1,70 @@
+name: Raccolta prezzi SpesaSmart
+
+on:
+  schedule:
+    # lunedì, mercoledì e venerdì alle 6:17 ora italiana (5:17 UTC in inverno)
+    - cron: '17 5 * * 1,3,5'
+  workflow_dispatch:
+    inputs:
+      diagnosi:
+        description: 'Salvare pagine, screenshot e JSON per la taratura'
+        type: boolean
+        default: false
+      solo:
+        description: 'Solo alcune insegne, separate da virgola (vuoto = tutte)'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: raccolta-prezzi
+  cancel-in-progress: false
+
+jobs:
+  raccolta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: raccoglitore
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installa dipendenze e browser
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Raccogli prezzi
+        run: |
+          ARGS=""
+          if [ "${{ inputs.diagnosi }}" = "true" ]; then ARGS="$ARGS --diagnosi"; fi
+          if [ -n "${{ inputs.solo }}" ]; then ARGS="$ARGS --solo=${{ inputs.solo }}"; fi
+          node raccogli.mjs $ARGS
+
+      - name: Rapporto nel riepilogo dell'esecuzione
+        if: always()
+        run: cat ../data/rapporto.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Salva diagnosi
+        if: always() && inputs.diagnosi
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnosi
+          path: raccoglitore/diagnosi
+          retention-days: 7
+
+      - name: Pubblica il catalogo
+        run: |
+          cd ..
+          git config user.name "spesasmart-bot"
+          git config user.email "spesasmart-bot@users.noreply.github.com"
+          git add data/catalogo.json data/rapporto.md
+          git diff --cached --quiet || git commit -m "Catalogo prezzi $(date -u +%Y-%m-%d)"
+          git push
