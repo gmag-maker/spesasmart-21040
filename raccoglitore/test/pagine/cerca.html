@@ -1,0 +1,9 @@
+<!doctype html><html><meta charset="utf-8"><body><input type="search" id="q" placeholder="Cerca">
+<div id="ris"></div>
+<script>
+const q = new URLSearchParams(location.search).get('q')||'';
+fetch('/api/search.json').then(r=>r.json()).then(d=>{
+  document.getElementById('ris').textContent = 'risultati per '+q;
+});
+document.getElementById('q').addEventListener('keydown', e => { if (e.key==='Enter') location.href='/cerca.html?q='+encodeURIComponent(e.target.value); });
+</script></body></html>
