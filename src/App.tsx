@@ -27,8 +27,24 @@ import {
   ChevronUp,
   Database,
   Copy,
-  Settings
+  Settings,
+  Navigation,
+  Route,
+  Crosshair
 } from 'lucide-react';
+import {
+  type Negozio,
+  type Posizione,
+  POSIZIONE_PREDEFINITA,
+  negoziPredefiniti,
+  leggiGps,
+  cercaNegoziVicini,
+  piuViciniPerInsegna,
+  salvaPosizioneNegozi,
+  caricaPosizioneNegozi,
+  ETICHETTA_CATEGORIA
+} from './posizione';
+import { ottimizzaPercorso, type TabellaPrezzi } from './percorso';
 import {
   Catalogo,
   caricaCatalogo,
@@ -178,20 +194,6 @@ function resizeImage(file: File): Promise<string> {
   });
 }
 
-export const SUPERMARKETS_LIST = [
-  { id: 'tigros_castiglione', insegna: 'Tigros', comune: 'Castiglione Olona', indirizzo: 'Via Cesare Battisti 95, 21043 Castiglione Olona VA', verificato: true, distanza: 1.8 },
-  { id: 'esselunga_venegono', insegna: 'Esselunga', comune: 'Venegono Inferiore', indirizzo: 'Via Fratelli Kennedy, 21040 Venegono Inferiore VA', verificato: true, distanza: 2.9 },
-  { id: 'lidl_tradate', insegna: 'Lidl', comune: 'Tradate', indirizzo: 'Via Monte Grappa 70, 21049 Tradate VA', verificato: true, distanza: 4.1 },
-  { id: 'acquasapone_venegono', insegna: 'Acqua e Sapone', comune: 'Venegono Inferiore', indirizzo: 'Via Kennedy 18, 21040 Venegono Inferiore VA', verificato: true, distanza: 2.8 },
-  { id: 'penny_venegono', insegna: 'Penny', comune: 'Venegono Inferiore', indirizzo: 'Via Damiano Chiesa 27, 21040 Venegono Inferiore VA', verificato: true, distanza: 2.6 },
-  { id: 'md_venegono', insegna: 'MD', comune: 'Venegono Inferiore', indirizzo: 'Via F.lli Kennedy 7, 21040 Venegono Inferiore VA', verificato: true, distanza: 2.8 },
-  { id: 'unes_castiglione', insegna: 'Unes / U2', comune: 'Castiglione Olona', indirizzo: 'Via Roma, Castiglione Olona VA', verificato: false, distanza: 1.9 },
-  { id: 'carrefour_caronno', insegna: 'Carrefour Market', comune: 'Caronno Varesino', indirizzo: 'Via Varese, Caronno Varesino VA', verificato: false, distanza: 3.5 },
-  { id: 'iper_solbiate', insegna: 'Iper La grande i', comune: 'Solbiate Arno', indirizzo: 'Via del Sempione, Solbiate Arno VA', verificato: false, distanza: 4.8 },
-  { id: 'eurospin_tradate', insegna: 'Eurospin', comune: 'Tradate', indirizzo: 'Via Como, Tradate VA', verificato: false, distanza: 4.5 },
-  { id: 'aldi_tradate', insegna: 'Aldi', comune: 'Tradate', indirizzo: 'Via Aquileia, Tradate VA', verificato: false, distanza: 4.9 },
-  { id: 'bennet_tradate', insegna: 'Bennet', comune: 'Tradate', indirizzo: 'Via F. Baracca, Tradate VA', verificato: false, distanza: 5.2 }
-];
 
 function getPriceStatus(timestamp: number) {
   const now = Date.now();
@@ -203,7 +205,70 @@ function getPriceStatus(timestamp: number) {
   return { label: `inserito il ${dateObj.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`, expired: false };
 }
 
+function isOffertaValidaOggi(validoFino: string | null): boolean {
+  if (!validoFino) return true;
+  const oggi = new Date();
+  oggi.setHours(0, 0, 0, 0);
+  const fine = new Date(validoFino);
+  fine.setHours(0, 0, 0, 0);
+  return fine.getTime() >= oggi.getTime();
+}
+
+function isPrezzoAnomalo(prezzo: number, formato: string | null): boolean {
+  if (prezzo <= 0 || prezzo > 500) return true;
+  return false;
+}
+
+function calcolaSconto(prezzo: number, prezzoPieno: number | null): number {
+  if (!prezzoPieno || prezzoPieno <= prezzo) return 0;
+  return Math.round((1 - prezzo / prezzoPieno) * 100);
+}
+
 export default function App() {
+  // ---- posizione GPS e negozi vicini (OpenStreetMap, gratuito) ----
+  const salvato = useMemo(() => caricaPosizioneNegozi(), []);
+  const [posizione, setPosizione] = useState<Posizione>(salvato?.pos || POSIZIONE_PREDEFINITA);
+  const [raggioKm, setRaggioKm] = useState<number>(salvato?.raggioKm || 10);
+  const [negozi, setNegozi] = useState<Negozio[]>(salvato?.negozi?.length ? salvato.negozi : negoziPredefiniti(POSIZIONE_PREDEFINITA));
+  const [statoPosizione, setStatoPosizione] = useState<string>('');
+  const [loadingPosizione, setLoadingPosizione] = useState(false);
+  const [costoKm, setCostoKm] = useState<number>(() => Number(localStorage.getItem('spesasmart_costo_km')) || 0.25);
+  const [maxNegozi, setMaxNegozi] = useState<number>(() => Number(localStorage.getItem('spesasmart_max_negozi')) || 3);
+  useEffect(() => { localStorage.setItem('spesasmart_costo_km', String(costoKm)); }, [costoKm]);
+  useEffect(() => { localStorage.setItem('spesasmart_max_negozi', String(maxNegozi)); }, [maxNegozi]);
+
+  // un punto vendita per insegna (il più vicino): i prezzi del catalogo valgono per insegna
+  const SUPERMARKETS_LIST = useMemo(() => piuViciniPerInsegna(negozi), [negozi]);
+
+  const usaPosizioneGps = async () => {
+    setLoadingPosizione(true);
+    setStatoPosizione('Rilevo la posizione…');
+    let pos: Posizione;
+    try {
+      pos = await leggiGps();
+    } catch (e: any) {
+      setStatoPosizione(`${e?.message || 'GPS non disponibile'}: uso ${posizione.etichetta}.`);
+      pos = posizione;
+    }
+    setPosizione(pos);
+    setStatoPosizione('Cerco supermercati, iper e negozi casa/persona su OpenStreetMap…');
+    try {
+      const trovati = await cercaNegoziVicini(pos, raggioKm);
+      if (trovati.length === 0) throw new Error(`nessun negozio entro ${raggioKm} km`);
+      setNegozi(trovati);
+      salvaPosizioneNegozi(pos, trovati, raggioKm);
+      const insegne = new Set(trovati.map(n => n.insegna)).size;
+      setStatoPosizione(`Trovati ${trovati.length} punti vendita (${insegne} insegne) entro ${raggioKm} km.`);
+    } catch (e: any) {
+      const predef = negoziPredefiniti(pos);
+      setNegozi(predef);
+      salvaPosizioneNegozi(pos, predef, raggioKm);
+      setStatoPosizione(`OpenStreetMap non raggiungibile (${e?.message || 'errore'}): uso l'elenco predefinito della zona 21040.`);
+    } finally {
+      setLoadingPosizione(false);
+    }
+  };
+
   const [articoli, setArticoli] = useState<Articolo[]>([
     { id: '1', prodotto: 'Latte intero fresco', brand_preferito: 'Parmalat', confezioni: 2, formato: '1 l' },
     { id: '2', prodotto: 'Pasta spaghetti', brand_preferito: 'Barilla', confezioni: 3, formato: '500 g' },
@@ -248,23 +313,111 @@ export default function App() {
   const [loadingCatalogo, setLoadingCatalogo] = useState(false);
   const [mostraImpostazioniCatalogo, setMostraImpostazioniCatalogo] = useState(false);
   const [urlCatalogo, setUrlCatalogo] = useState<string>(() => urlCatalogoSalvato());
+  const [offertaSearch, setOffertaSearch] = useState('');
+  const [offertaFilterInsegna, setOffertaFilterInsegna] = useState('Tutte');
+  const [scrapeProgress, setScrapeProgress] = useState<{ current: number; total: number; storeName: string } | null>(null);
 
   const aggiornaCatalogo = async () => {
     setLoadingCatalogo(true);
-    const r = await caricaCatalogo();
-    if (r.catalogo) setCatalogo(r.catalogo);
-    setCatalogoOrigine(r.origine);
-    setCatalogoErrore(r.catalogo && r.origine !== 'copia salvata' ? '' : (r.errore || ''));
-    setLoadingCatalogo(false);
+    setCatalogoErrore('');
+    setScrapeProgress({ current: 0, total: SUPERMARKETS_LIST.length, storeName: 'Avvio aggiornamento...' });
+    console.log('[SCRAPE] Avvio richiesta POST /api/scrape');
+
+    try {
+      const response = await fetch('/api/scrape', { method: 'POST' });
+      if (!response.ok) {
+        throw new Error(`Errore server HTTP ${response.status}`);
+      }
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      if (!reader) throw new Error('Stream non disponibile');
+
+      let buffer = '';
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const blocks = buffer.split('\n\n');
+        buffer = blocks.pop() || '';
+
+        for (const block of blocks) {
+          const eventLine = block.split('\n').find(l => l.startsWith('event:'));
+          const dataLine = block.split('\n').find(l => l.startsWith('data:'));
+          if (eventLine && dataLine) {
+            const eventType = eventLine.replace('event:', '').trim();
+            const eventData = JSON.parse(dataLine.replace('data:', '').trim());
+
+            if (eventType === 'progress') {
+              setScrapeProgress({ current: eventData.index, total: eventData.total, storeName: eventData.insegna });
+              setCatalogo(prev => {
+                const insegne = prev ? { ...prev.insegne } : {};
+                insegne[eventData.insegna] = {
+                  stato: 'in_corso',
+                  prodotti: 0,
+                  offerte: 0,
+                  aggiornatoIl: null
+                };
+                return {
+                  versione: prev?.versione || 2,
+                  generatoIl: prev?.generatoIl || new Date().toISOString(),
+                  zona: prev?.zona || '21040 Gornate Olona / Tradate',
+                  insegne,
+                  prodotti: prev?.prodotti || []
+                };
+              });
+            } else if (eventType === 'store_result') {
+              setCatalogo(prev => {
+                if (!prev) return prev;
+                return {
+                  ...prev,
+                  insegne: {
+                    ...prev.insegne,
+                    [eventData.insegna]: {
+                      stato: eventData.stato,
+                      prodotti: eventData.prodotti || 0,
+                      offerte: eventData.offerte || 0,
+                      aggiornatoIl: new Date().toISOString(),
+                      errori: eventData.errorReason ? [eventData.errorReason] : []
+                    }
+                  }
+                };
+              });
+            } else if (eventType === 'done') {
+              if (eventData.catalogo) {
+                setCatalogo(eventData.catalogo);
+                setCatalogoOrigine('scraping in tempo reale');
+              }
+            } else if (eventType === 'error') {
+              setCatalogoErrore(eventData.error || 'Errore durante lo scraping');
+            }
+          }
+        }
+      }
+    } catch (err: any) {
+      console.error('[SCRAPE] Errore:', err);
+      // senza server (hosting statico gratuito) si legge direttamente il catalogo pubblicato
+      const r = await caricaCatalogo();
+      if (r.catalogo) { setCatalogo(r.catalogo); setCatalogoOrigine(r.origine); }
+      else setCatalogoErrore(err?.message || 'Impossibile aggiornare il catalogo prezzi');
+    } finally {
+      setLoadingCatalogo(false);
+      setScrapeProgress(null);
+    }
   };
 
-  useEffect(() => { aggiornaCatalogo(); }, []);
+  useEffect(() => {
+    // All'avvio carica la cache esistente senza forzare scraping automatico se non richiesto
+    caricaCatalogo().then(r => {
+      if (r.catalogo) setCatalogo(r.catalogo);
+      if (r.origine) setCatalogoOrigine(r.origine);
+    });
+  }, []);
 
   // ricalcola il confronto quando arrivano nuovi prezzi (catalogo o inserimento manuale)
   useEffect(() => {
     if (confronti && articoli.length > 0) avviaConfronto();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalogo, manualPrices]);
+  }, [catalogo, manualPrices, SUPERMARKETS_LIST]);
 
   const copiaPerRaccoglitore = async () => {
     const testo = listaPerRaccoglitore(articoli);
@@ -277,7 +430,7 @@ export default function App() {
   };
 
   const [openAccordions, setOpenAccordions] = useState<Record<string, boolean>>({
-    [SUPERMARKETS_LIST[0].insegna]: true
+    ...(SUPERMARKETS_LIST[0] ? { [SUPERMARKETS_LIST[0].insegna]: true } : {})
   });
 
   // Checklist state for mixed cart
@@ -408,6 +561,7 @@ export default function App() {
           mimeType: file.type || 'image/jpeg'
         })
       });
+      if (res.status === 404) throw new Error('La lettura della foto funziona solo con il server: scrivi gli articoli a mano.');
       const data = await res.json();
       if (!res.ok || !data.articoli || data.articoli.length === 0) {
         throw new Error(data.error || 'Riprova la foto');
@@ -580,10 +734,8 @@ export default function App() {
       const dettagli: any[] = [];
 
       articoli.forEach(art => {
-        const match = confronti.find(c => 
-          c.insegna.toLowerCase().trim() === ins.toLowerCase().trim() &&
-          (c.prodotto_richiesto.toLowerCase().includes(art.prodotto.toLowerCase().substring(0, 5)) ||
-           art.prodotto.toLowerCase().includes(c.prodotto_richiesto.toLowerCase().substring(0, 5)))
+        const match = confronti.find(c =>
+          c.insegna.toLowerCase().trim() === ins.toLowerCase().trim() && c.articolo_id === art.id
         );
 
         if (match && match.disponibile !== false && match.prezzo_standard > 0) {
@@ -648,54 +800,17 @@ export default function App() {
     return list;
   }, [confronti, articoli, minDisponibilita]);
 
-  // Compute Combinazione Mista Ottimale (Max 2 Negozi)
-  const combinazioneMista = useMemo(() => {
-    if (!confronti || articoli.length === 0) return { items: [], negoziCoinvolti: [], totaleMisto: 0, risparmioExtra: 0 };
-
-    const optimalItems: any[] = [];
-    const negoziSet = new Set<string>();
-
-    articoli.forEach(art => {
-      const matches = confronti.filter(c => 
-        c.disponibile !== false &&
-        c.prezzo_standard > 0 &&
-        (c.prodotto_richiesto.toLowerCase().includes(art.prodotto.toLowerCase().substring(0, 5)) ||
-         art.prodotto.toLowerCase().includes(c.prodotto_richiesto.toLowerCase().substring(0, 5)))
-      );
-
-      if (matches.length === 0) return;
-
-      let bestMatch = matches[0];
-      let bestPrice = (bestMatch.prezzo_offerta !== null && bestMatch.prezzo_offerta !== undefined) ? bestMatch.prezzo_offerta : bestMatch.prezzo_standard;
-
-      matches.forEach(m => {
-        const p = (m.prezzo_offerta !== null && m.prezzo_offerta !== undefined) ? m.prezzo_offerta : m.prezzo_standard;
-        if (p < bestPrice) {
-          bestPrice = p;
-          bestMatch = m;
-        }
-      });
-
-      negoziSet.add(bestMatch.insegna);
-      optimalItems.push({
-        articolo: art,
-        match: bestMatch,
-        prezzoEffettivo: bestPrice,
-        costoTotale: bestPrice * art.confezioni
-      });
+  // Giro spesa ottimale: quali negozi, in che ordine, cosa comprare dove (spesa + costo spostamenti)
+  const percorso = useMemo(() => {
+    if (!confronti || articoli.length === 0) return null;
+    const prezzi: TabellaPrezzi = {};
+    confronti.forEach(c => {
+      if (!c.articolo_id || c.disponibile === false || !(c.prezzo_standard > 0)) return;
+      const p = c.prezzo_offerta != null ? c.prezzo_offerta : c.prezzo_standard;
+      (prezzi[c.articolo_id] ||= {})[c.insegna] = p;
     });
-
-    const totaleMisto = optimalItems.reduce((acc, curr) => acc + curr.costoTotale, 0);
-    const singoloEconomicoTotale = classificaUnico[0]?.totale || totaleMisto;
-    const risparmioExtra = Math.max(0, singoloEconomicoTotale - totaleMisto);
-
-    return {
-      items: optimalItems,
-      negoziCoinvolti: Array.from(negoziSet),
-      totaleMisto,
-      risparmioExtra
-    };
-  }, [confronti, articoli, classificaUnico]);
+    return ottimizzaPercorso(articoli, negozi, prezzi, posizione, { maxNegozi, costoKm });
+  }, [confronti, articoli, negozi, posizione, maxNegozi, costoKm]);
 
   // Export CSV function
   const esportaCSV = () => {
@@ -703,7 +818,7 @@ export default function App() {
     let csvContent = "\uFEFFArticolo Richiesto;Prodotto Rilevato;Confezioni;Formato;Insegna;Punto Vendita;Distanza (km);Prezzo Offerta (€);Prezzo Standard (€);Prezzo Unitario (€/kg-L);Tipo Prezzo;URL Fonte;Data Offerta\n";
 
     confronti.forEach(c => {
-      const art = articoli.find(a => a.prodotto.toLowerCase().includes(c.prodotto_richiesto.toLowerCase().substring(0, 5))) || { confezioni: 1, formato: '' };
+      const art = articoli.find(a => a.id === c.articolo_id) || { confezioni: 1, formato: '' };
       const off = c.disponibile !== false && c.prezzo_offerta !== null && c.prezzo_offerta !== undefined ? c.prezzo_offerta.toFixed(2).replace('.', ',') : '—';
       const std = c.disponibile !== false && c.prezzo_standard > 0 ? c.prezzo_standard.toFixed(2).replace('.', ',') : '—';
       const unit = c.disponibile !== false && c.prezzo_unitario_euro > 0 ? c.prezzo_unitario_euro.toFixed(2).replace('.', ',') : '—';
@@ -721,27 +836,27 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-16 font-sans overflow-x-hidden">
+    <div className="min-h-screen carbonio text-slate-900 pb-16 font-sans overflow-x-hidden">
       {/* Top Header */}
-      <header className="bg-[#1B5E20] text-white shadow-md sticky top-0 z-30">
+      <header className="carbonio text-white sticky top-0 z-30 shadow-[0_8px_24px_rgba(0,0,0,.45)]">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <div className="bg-white/10 p-2 rounded-xl backdrop-blur-md">
-              <ShoppingCart className="w-6 h-6 text-emerald-300" />
+            <div className="bg-bugatti p-2 rounded-lg">
+              <ShoppingCart className="w-6 h-6 text-bugatti-hi" />
             </div>
             <div>
               <h1 className="text-lg font-bold tracking-tight flex items-center gap-1.5">
-                SpesaSmart <span className="text-amber-300 text-xs px-2 py-0.5 rounded-full bg-black/20 font-mono">21040</span>
+                SpesaSmart
               </h1>
-              <p className="text-xs text-emerald-200 flex items-center gap-1">
-                <MapPin className="w-3 h-3 text-amber-300" /> Gornate Olona (VA) & Raggio 10 km
+              <p className="text-xs text-slate-500 flex items-center gap-1">
+                <MapPin className="w-3 h-3 text-amber-300" /> {posizione.etichetta} · raggio {raggioKm} km
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowHistoryModal(true)}
-              className="p-2 bg-emerald-800/80 hover:bg-emerald-700 rounded-lg text-xs flex items-center gap-1.5 transition text-emerald-100 font-medium"
+              className="p-2 bg-bugatti hover:bg-bugatti-deep rounded-lg text-xs flex items-center gap-1.5 transition text-slate-950 font-medium"
               title="Storico Liste"
             >
               <History className="w-4 h-4 text-amber-300" />
@@ -749,13 +864,252 @@ export default function App() {
             </button>
           </div>
         </div>
+        <div className="filetto" aria-hidden="true" />
       </header>
 
       {/* Main Container */}
       <main className="max-w-4xl mx-auto px-4 py-6 space-y-6">
         
+        {/* Posizione e negozi vicini */}
+        <div className="bg-surface rounded-2xl p-5 border border-emerald-200 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span className="text-xs font-bold text-emerald-800">La tua posizione</span>
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Crosshair className="w-5 h-5 text-bugatti-hi" />
+                {posizione.etichetta}
+              </h3>
+              <p className="text-xs text-slate-500">
+                {negozi.length} punti vendita · {SUPERMARKETS_LIST.length} insegne (supermercati, iper, discount, casa e persona)
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <select value={raggioKm} onChange={e => setRaggioKm(Number(e.target.value))} className="text-sm bg-slate-50 border border-slate-200 rounded-xl px-2 py-2.5" title="Raggio di ricerca">
+                {[3, 5, 10, 15, 20].map(k => <option key={k} value={k}>{k} km</option>)}
+              </select>
+              <button onClick={usaPosizioneGps} disabled={loadingPosizione}
+                className="bg-bugatti hover:bg-bugatti-deep disabled:opacity-70 text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center gap-2">
+                <Navigation className={`w-4 h-4 text-amber-300 ${loadingPosizione ? 'animate-pulse' : ''}`} />
+                {loadingPosizione ? 'Ricerca…' : 'Usa GPS'}
+              </button>
+            </div>
+          </div>
+          {statoPosizione && <p className="text-xs text-slate-600">{statoPosizione}</p>}
+        </div>
+
+        {/* Passo 1 – Aggiorna prezzi e volantini */}
+        <div className="bg-surface rounded-2xl p-5 border border-emerald-200 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <span className="text-xs font-bold text-emerald-800">Passo 1</span>
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Database className="w-5 h-5 text-bugatti-hi" />
+                Aggiorna prezzi e volantini
+              </h3>
+            </div>
+            <span className="text-xs text-slate-500 font-mono">
+              Oggi: {new Date().toLocaleDateString('it-IT')}
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            <button
+              onClick={aggiornaCatalogo}
+              disabled={loadingCatalogo}
+              className="w-full bg-bugatti hover:bg-bugatti-deep disabled:opacity-70 text-white font-bold py-4 px-6 rounded-2xl transition flex items-center justify-center gap-2 text-sm min-h-[52px]"
+            >
+              <RefreshCw className={`w-5 h-5 text-amber-300 ${loadingCatalogo ? 'animate-spin' : ''}`} />
+              {loadingCatalogo ? 'Aggiornamento in corso…' : `Aggiorna database prezzi (oggi ${new Date().toLocaleDateString('it-IT')})`}
+            </button>
+
+            {loadingCatalogo && scrapeProgress && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 space-y-2">
+                <div className="flex items-center justify-between font-bold">
+                  <span>Scraping in corso ({scrapeProgress.current}/{scrapeProgress.total} insegne)</span>
+                  <span className="animate-pulse">{scrapeProgress.storeName}</span>
+                </div>
+                <div className="w-full bg-emerald-200 h-2 rounded-full overflow-hidden">
+                  <div 
+                    className="bg-bugatti h-full transition-all duration-300" 
+                    style={{ width: `${(scrapeProgress.current / scrapeProgress.total) * 100}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {catalogoErrore && (
+              <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">
+                ❌ {catalogoErrore}
+              </div>
+            )}
+
+            <div className="text-xs text-slate-600 space-y-2 pt-1">
+              {catalogo ? (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-emerald-50/60 p-3 rounded-xl border border-emerald-200">
+                  <span>
+                    Database aggiornato il {new Date(catalogo.generatoIl).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} –{' '}
+                    <strong>{catalogo.prodotti.length}</strong> prodotti,{' '}
+                    <strong>{catalogo.prodotti.filter(p => p.inOfferta && isOffertaValidaOggi(p.validoFino)).length}</strong> offerte valide,{' '}
+                    <strong>{Object.values(catalogo.insegne).filter(i => i.prodotti > 0).length}</strong> insegne con prezzi
+                  </span>
+                  <button
+                    onClick={() => setMostraImpostazioniCatalogo(!mostraImpostazioniCatalogo)}
+                    className="text-xs font-semibold text-emerald-800 underline self-start sm:self-auto"
+                  >
+                    {mostraImpostazioniCatalogo ? 'Nascondi dettagli' : 'Dettaglio insegne'}
+                  </button>
+                </div>
+              ) : (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 font-medium">
+                  ⚠️ Database prezzi non ancora aggiornato. Clicca su "Aggiorna database prezzi" per caricare le offerte odierne.
+                </div>
+              )}
+
+              {catalogo && (() => {
+                const catDate = new Date(catalogo.generatoIl).toDateString();
+                const todayDate = new Date().toDateString();
+                if (catDate !== todayDate) {
+                  return (
+                    <div className="p-3 bg-amber-100 border border-amber-300 rounded-xl text-amber-950 font-bold text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                      Prezzi non aggiornati a oggi: aggiorna prima di confrontare.
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+            </div>
+
+            {(mostraImpostazioniCatalogo || loadingCatalogo) && (
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
+                <div className="font-bold text-slate-800 flex items-center justify-between">
+                  <span>Stato per insegna ({SUPERMARKETS_LIST.length} vicine):</span>
+                  {loadingCatalogo && scrapeProgress && (
+                    <span className="text-emerald-700 font-mono font-bold">{scrapeProgress.current}/{scrapeProgress.total}</span>
+                  )}
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {SUPERMARKETS_LIST.map(st => {
+                    const info = catalogo?.insegne?.[st.insegna];
+                    const stato = info?.stato;
+                    const isCorso = stato === 'in_corso' || (loadingCatalogo && (!info || info.stato === 'in_corso'));
+                    const hasProd = info && info.prodotti > 0 && stato === 'success';
+                    const motivoErrore = info?.errori?.[0] || 'nessun prezzo trovato';
+
+                    return (
+                      <div key={st.id} className="p-2 bg-surface border border-slate-200 rounded-lg flex items-center justify-between gap-1">
+                        <span className="font-semibold text-slate-800 truncate">{st.insegna}</span>
+                        <span className={`text-[11px] font-bold truncate ${isCorso ? 'text-amber-600 animate-pulse' : hasProd ? 'text-emerald-700' : 'text-red-600'}`}>
+                          {isCorso ? 'in corso…' : hasProd ? `✓ ${info.prodotti} prod. e ${info.offerte} off.` : `✗ ${motivoErrore}`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Sezione Espandibile: Offerte volantino di oggi */}
+        {catalogo && catalogo.prodotti.filter(p => p.inOfferta && isOffertaValidaOggi(p.validoFino)).length > 0 && (
+          <div className="bg-surface rounded-2xl p-5 border border-slate-200 space-y-4">
+            <details className="group">
+              <summary className="flex items-center justify-between cursor-pointer font-bold text-slate-900 text-sm list-none select-none">
+                <span className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-amber-500" />
+                  Offerte volantino di oggi ({catalogo.prodotti.filter(p => p.inOfferta && isOffertaValidaOggi(p.validoFino)).length})
+                </span>
+                <span className="text-xs text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-xl font-semibold border border-emerald-200 group-open:bg-emerald-100 transition">
+                  Visualizza elenco offerte
+                </span>
+              </summary>
+              <div className="pt-4 space-y-3 border-t border-slate-100 mt-3">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="text"
+                    placeholder="Cerca offerta..."
+                    value={offertaSearch}
+                    onChange={e => setOffertaSearch(e.target.value)}
+                    className="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                  />
+                  <select
+                    value={offertaFilterInsegna}
+                    onChange={e => setOffertaFilterInsegna(e.target.value)}
+                    className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                  >
+                    <option value="Tutte">Tutte le insegne</option>
+                    {SUPERMARKETS_LIST.map(st => (
+                      <option key={st.id} value={st.insegna}>{st.insegna}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {(() => {
+                  const offerteValide = catalogo.prodotti
+                    .filter(p => {
+                      if (!p.inOfferta || !isOffertaValidaOggi(p.validoFino) || isPrezzoAnomalo(p.prezzo, p.formato)) return false;
+                      const matchSearch = p.nome.toLowerCase().includes(offertaSearch.toLowerCase()) || (p.marca && p.marca.toLowerCase().includes(offertaSearch.toLowerCase()));
+                      const matchIns = offertaFilterInsegna === 'Tutte' || p.insegna === offertaFilterInsegna;
+                      return matchSearch && matchIns;
+                    })
+                    .sort((a, b) => calcolaSconto(b.prezzo, b.prezzoPieno) - calcolaSconto(a.prezzo, a.prezzoPieno));
+
+                  if (offerteValide.length === 0) {
+                    return <div className="text-xs text-slate-400 text-center py-4">Nessuna offerta trovata con i filtri selezionati.</div>;
+                  }
+
+                  return (
+                    <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                      {offerteValide.map((off, idx) => {
+                        const sconto = calcolaSconto(off.prezzo, off.prezzoPieno);
+                        return (
+                          <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
+                            <div>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-bold bg-bugatti text-white px-2 py-0.5 rounded">{off.insegna}</span>
+                                <h5 className="font-bold text-sm text-slate-900">{off.nome}</h5>
+                                {sconto > 0 && (
+                                  <span className="text-[10px] bg-amber-100 text-amber-900 font-extrabold cifre px-2 py-0.5 rounded-full">
+                                    -{sconto}%
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
+                                <span>{off.marca || ''} {off.formato ? `(${off.formato})` : '(formato n.d.)'}</span>
+                                {off.prezzoUnitario && off.formato && <span>• € {off.prezzoUnitario.toFixed(2)} /{off.unitaPrezzoUnitario || 'kg'}</span>}
+                                {off.validoFino ? <span>• OFFERTA fino al {new Date(off.validoFino).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}</span> : <span>• validità n.d.</span>}
+                                {off.url && (
+                                  <a 
+                                    href={off.url} 
+                                    target="_blank" 
+                                    rel="noopener noreferrer" 
+                                    className="text-[11px] text-emerald-700 underline hover:text-emerald-900 font-semibold ml-1"
+                                  >
+                                    [fonte]
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              <div className="text-sm font-extrabold cifre text-bugatti-hi">€ {off.prezzo.toFixed(2)}</div>
+                              {off.prezzoPieno && off.prezzoPieno > off.prezzo && (
+                                <div className="text-xs text-slate-400 line-through">€ {off.prezzoPieno.toFixed(2)}</div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+            </details>
+          </div>
+        )}
+
         {/* Sample Lists quick loader */}
-        <div className="bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-surface rounded-2xl p-4 border border-emerald-100 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
             <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
             <span>Liste rapide consigliate:</span>
@@ -781,10 +1135,10 @@ export default function App() {
         </div>
 
         {/* Section 1: List Input & OCR */}
-        <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-5">
+        <div className="bg-surface rounded-2xl p-5 border border-slate-200 space-y-5">
           <div>
             <h2 className="text-base font-bold text-slate-800 flex items-center gap-2">
-              <Camera className="w-5 h-5 text-[#1B5E20]" />
+              <Camera className="w-5 h-5 text-bugatti-hi" />
               La Tua Lista della Spesa
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -794,7 +1148,7 @@ export default function App() {
 
           {/* Mobile-First Photo Capture Buttons */}
           <div className="space-y-3">
-            <label className="cursor-pointer bg-[#1B5E20] hover:bg-emerald-800 text-white font-bold text-sm px-5 py-4 rounded-2xl shadow-md transition flex items-center justify-center gap-3 w-full min-h-[48px]">
+            <label className="cursor-pointer bg-bugatti hover:bg-bugatti-deep text-white font-bold text-sm px-5 py-4 rounded-2xl transition flex items-center justify-center gap-3 w-full min-h-[48px]">
               <Camera className="w-5 h-5 text-amber-300" />
               Fotografa la lavagnetta
               <input
@@ -818,7 +1172,7 @@ export default function App() {
             {ocrErrorMessage && (
               <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-center space-y-2">
                 <p className="text-sm font-bold text-red-800">{ocrErrorMessage}</p>
-                <label className="inline-flex bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer shadow-sm min-h-[44px] items-center gap-2 justify-center">
+                <label className="inline-flex bg-corsa hover:bg-corsa-hi text-white text-xs font-bold px-4 py-2.5 rounded-xl cursor-pointer min-h-[44px] items-center gap-2 justify-center">
                   Riprova la foto
                   <input
                     type="file"
@@ -835,7 +1189,7 @@ export default function App() {
           {/* Loading OCR */}
           {loadingParse && (
             <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-2 animate-pulse">
-              <Sparkles className="w-8 h-8 text-[#1B5E20] mx-auto animate-spin" />
+              <Sparkles className="w-8 h-8 text-bugatti-hi mx-auto animate-spin" />
               <p className="text-sm font-bold text-emerald-900">Gemini IA sta analizzando la lista...</p>
               <p className="text-xs text-emerald-700">Riconoscimento articoli, marche e quantità in corso.</p>
             </div>
@@ -850,7 +1204,7 @@ export default function App() {
                 placeholder="Un prodotto alla volta (es. Latte)"
                 value={nuovoProdotto}
                 onChange={e => setNuovoProdotto(e.target.value)}
-                className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
+                className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-bugatti-hi"
               />
               <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-1">
                 <Info className="w-3.5 h-3.5 text-emerald-700" />
@@ -863,7 +1217,7 @@ export default function App() {
                 placeholder="Brand (opzionale)"
                 value={nuovoBrand}
                 onChange={e => setNuovoBrand(e.target.value)}
-                className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
+                className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-bugatti-hi"
               />
             </div>
             <div className="grid grid-cols-2 sm:col-span-3 gap-2">
@@ -874,7 +1228,7 @@ export default function App() {
                 placeholder="Quante"
                 value={nuoveConfezioni}
                 onChange={e => setNewConfezioni(Number(e.target.value))}
-                className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
+                className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-bugatti-hi"
                 title="Quante (confezioni)"
               />
               <input
@@ -883,7 +1237,7 @@ export default function App() {
                 placeholder="Form."
                 value={nuovoFormato}
                 onChange={e => setNewFormato(e.target.value)}
-                className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
+                className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-bugatti-hi"
               />
               <datalist id="formato-suggestions">
                 <option value="1 l" />
@@ -899,7 +1253,7 @@ export default function App() {
             <div className="sm:col-span-1 flex items-center">
               <button
                 type="submit"
-                className="w-full h-full bg-slate-900 hover:bg-slate-800 text-white rounded-xl p-2.5 flex items-center justify-center transition shadow-sm"
+                className="w-full h-full bg-bugatti hover:bg-bugatti-deep text-white rounded-xl p-2.5 flex items-center justify-center transition"
                 title="Aggiungi"
               >
                 <Plus className="w-5 h-5 text-amber-300" />
@@ -947,101 +1301,16 @@ export default function App() {
             )}
           </div>
 
-          {/* Catalogo prezzi dai siti */}
-          <div className="pt-3 border-t border-slate-100 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                <Database className="w-4 h-4 text-[#1B5E20] shrink-0" />
-                {catalogo ? (
-                  <span>
-                    Prezzi dai siti: <strong>{catalogo.prodotti.length}</strong> prodotti,{' '}
-                    {Object.values(catalogo.insegne).filter(i => i.prodotti > 0).length}/12 insegne — aggiornato il{' '}
-                    {new Date(catalogo.generatoIl).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
-                    {catalogoOrigine === 'copia salvata' && ' (copia salvata)'}
-                  </span>
-                ) : (
-                  <span>Prezzi dai siti non ancora disponibili: si usano i prezzi inseriti a mano.</span>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => { aggiornaCatalogo(); }}
-                  disabled={loadingCatalogo}
-                  className="text-xs font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-2 rounded-xl transition flex items-center gap-1.5 min-h-[40px]"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loadingCatalogo ? 'animate-spin' : ''}`} /> Aggiorna
-                </button>
-                <button
-                  onClick={() => setMostraImpostazioniCatalogo(!mostraImpostazioniCatalogo)}
-                  className="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl transition flex items-center gap-1.5 min-h-[40px]"
-                  title="Impostazioni catalogo"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-            {catalogoErrore && !catalogo && (
-              <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                Catalogo non raggiungibile ({catalogoErrore}). Controlla l'indirizzo nelle impostazioni.
-              </div>
-            )}
-            {mostraImpostazioniCatalogo && (
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Indirizzo del catalogo (file catalogo.json pubblicato da GitHub)
-                </label>
-                <input
-                  type="url"
-                  value={urlCatalogo}
-                  onChange={e => setUrlCatalogo(e.target.value)}
-                  placeholder="https://raw.githubusercontent.com/UTENTE/REPO/main/data/catalogo.json"
-                  className="w-full text-xs bg-white border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#1B5E20] font-mono"
-                />
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    onClick={() => { salvaUrlCatalogo(urlCatalogo.trim()); aggiornaCatalogo(); }}
-                    className="text-xs font-bold text-white bg-[#1B5E20] hover:bg-emerald-800 px-3 py-2 rounded-xl transition"
-                  >
-                    Salva e carica
-                  </button>
-                  <button
-                    onClick={copiaPerRaccoglitore}
-                    disabled={articoli.length === 0}
-                    className="text-xs font-semibold text-slate-800 bg-white hover:bg-slate-100 border border-slate-200 px-3 py-2 rounded-xl transition flex items-center gap-1.5"
-                  >
-                    <Copy className="w-3.5 h-3.5" /> Copia lista per il raccoglitore
-                  </button>
-                </div>
-                {catalogo && (
-                  <div className="text-[11px] text-slate-600 grid grid-cols-2 gap-x-3 gap-y-0.5 pt-1">
-                    {SUPERMARKETS_LIST.map(st => {
-                      const info = catalogo.insegne[st.insegna];
-                      return (
-                        <div key={st.id} className="flex justify-between gap-2">
-                          <span className="truncate">{st.insegna}</span>
-                          <span className={info && info.prodotti > 0 ? 'text-emerald-700 font-semibold' : 'text-slate-400'}>
-                            {info ? `${info.prodotti}${info.stato === 'precedente' ? '*' : ''}` : '—'}
-                          </span>
-                        </div>
-                      );
-                    })}
-                    <div className="col-span-2 text-slate-400 pt-1">* dati del giro precedente</div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
           {/* Action Button: Compare */}
           <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="text-xs text-slate-500 flex items-center gap-1.5">
-              <Store className="w-4 h-4 text-[#1B5E20]" />
-              <span>Confronto su <strong>12 insegne</strong> reali entro 10 km da Gornate Olona (21040).</span>
+              <Store className="w-4 h-4 text-bugatti-hi" />
+              <span>Confronto su <strong>{SUPERMARKETS_LIST.length} insegne</strong> entro {raggioKm} km da {posizione.etichetta}.</span>
             </div>
             <button
               onClick={() => avviaConfronto(false)}
               disabled={loadingCompare || articoli.length === 0}
-              className="w-full sm:w-auto bg-[#1B5E20] hover:bg-emerald-800 disabled:opacity-50 text-white font-bold px-6 py-3 rounded-2xl shadow-lg shadow-emerald-900/20 transition flex items-center justify-center gap-2 text-sm"
+              className="w-full sm:w-auto bg-bugatti hover:bg-bugatti-deep disabled:opacity-50 text-white font-bold px-6 py-3 rounded-2xl transition flex items-center justify-center gap-2 text-sm"
             >
               {loadingCompare ? (
                 <>
@@ -1051,7 +1320,7 @@ export default function App() {
               ) : (
                 <>
                   <TrendingDown className="w-4 h-4 text-amber-300" />
-                  Confronta Prezzi entro 10 km
+                  Confronta prezzi entro {raggioKm} km
                 </>
               )}
             </button>
@@ -1060,7 +1329,7 @@ export default function App() {
 
         {/* Error Message Box for Price Comparison */}
         {compareErrorMessage && (
-          <div className="p-6 bg-red-50 border border-red-200 rounded-3xl text-center space-y-3 shadow-sm animate-fade-in">
+          <div className="p-6 bg-red-50 border border-red-200 rounded-2xl text-center space-y-3 animate-fade-in">
             <AlertCircle className="w-8 h-8 text-red-600 mx-auto" />
             <h4 className="text-base font-bold text-red-900">Ricerca volantini non riuscita</h4>
             <p className="text-xs text-red-700 max-w-lg mx-auto">
@@ -1074,7 +1343,7 @@ export default function App() {
             </p>
             <button
               onClick={() => { setCompareErrorMessage(''); aggiornaOfferte(); }}
-              className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2 rounded-xl transition shadow-sm inline-flex items-center gap-1.5"
+              className="bg-corsa hover:bg-corsa-hi text-white text-xs font-bold px-4 py-2 rounded-xl transition inline-flex items-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Riprova ricerca
             </button>
@@ -1083,15 +1352,15 @@ export default function App() {
 
         {/* Results Section */}
         {confronti && !compareErrorMessage && (
-          <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-5 animate-fade-in">
+          <div className="bg-surface rounded-2xl p-5 border border-slate-200 space-y-5 animate-fade-in">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div>
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <TrendingDown className="w-5 h-5 text-[#1B5E20]" />
+                  <TrendingDown className="w-5 h-5 text-bugatti-hi" />
                   Confronto Prezzi ({totalPrezziInseriti} inseriti a mano, {confronti.filter(c => c.fonte.startsWith('Sito')).length} dai siti)
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Analisi per i punti vendita nel raggio di 10 km da Gornate Olona (CAP 21040).
+                  Analisi per i punti vendita entro {raggioKm} km da {posizione.etichetta}.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1099,7 +1368,7 @@ export default function App() {
                   onClick={salvaInStorico}
                   className="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5"
                 >
-                  <Bookmark className="w-4 h-4 text-[#1B5E20]" />
+                  <Bookmark className="w-4 h-4 text-bugatti-hi" />
                   Salva Lista
                 </button>
                 <button
@@ -1116,7 +1385,7 @@ export default function App() {
             <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
               <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                 <span>Disponibilità minima richiesta rispetto alla lista:</span>
-                <span className="bg-[#1B5E20] text-amber-300 px-2.5 py-1 rounded-xl font-mono text-xs">
+                <span className="bg-bugatti text-amber-300 px-2.5 py-1 rounded-xl font-mono text-xs">
                   {minDisponibilita}% ({Math.ceil(articoli.length * (minDisponibilita / 100))} di {articoli.length} articoli)
                 </span>
               </div>
@@ -1127,7 +1396,7 @@ export default function App() {
                 step="5"
                 value={minDisponibilita}
                 onChange={e => setMinDisponibilita(Number(e.target.value))}
-                className="w-full accent-[#1B5E20] cursor-pointer h-2 bg-slate-200 rounded-lg"
+                className="w-full accent-[#4C8BEA] cursor-pointer h-2 bg-slate-200 rounded-lg"
               />
               <div className="flex justify-between text-[10px] text-slate-400 font-mono">
                 <span>0% (Tutti)</span>
@@ -1142,7 +1411,7 @@ export default function App() {
                 onClick={() => setActiveTab('unico')}
                 className={`flex-1 py-2.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
                   activeTab === 'unico'
-                    ? 'bg-[#1B5E20] text-white shadow-sm'
+                    ? 'bg-bugatti text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -1153,18 +1422,18 @@ export default function App() {
                 onClick={() => setActiveTab('misto')}
                 className={`flex-1 py-2.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
                   activeTab === 'misto'
-                    ? 'bg-[#1B5E20] text-white shadow-sm'
+                    ? 'bg-bugatti text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <TrendingDown className="w-4 h-4 text-amber-300 shrink-0" />
-                <span className="truncate">Misto</span>
+                <Route className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="truncate">Giro spesa</span>
               </button>
               <button
                 onClick={() => setActiveTab('dettaglio')}
                 className={`flex-1 py-2.5 px-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 ${
                   activeTab === 'dettaglio'
-                    ? 'bg-[#1B5E20] text-white shadow-sm'
+                    ? 'bg-bugatti text-white shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -1177,10 +1446,10 @@ export default function App() {
             {activeTab === 'unico' && (
               <div className="space-y-6">
                 {/* 12 Supermarkets Price Input Accordion Cards */}
-                <div className="bg-white rounded-3xl p-5 shadow-sm border border-slate-200 space-y-4">
+                <div className="bg-surface rounded-2xl p-5 border border-slate-200 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                     <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <Store className="w-5 h-5 text-[#1B5E20] shrink-0" />
+                      <Store className="w-5 h-5 text-bugatti-hi shrink-0" />
                       Schede e Volantini per le 12 Insegne
                     </h3>
                     <span className="text-xs text-emerald-800 bg-emerald-50 px-3 py-1 rounded-xl font-semibold border border-emerald-200 self-start sm:self-auto">
@@ -1190,14 +1459,14 @@ export default function App() {
 
                   <div className="space-y-3">
                     {SUPERMARKETS_LIST.map(store => {
-                      const isOpen = openAccordions[store.insegna] ?? (store.insegna === SUPERMARKETS_LIST[0].insegna);
+                      const isOpen = openAccordions[store.insegna] ?? (store.insegna === SUPERMARKETS_LIST[0]?.insegna);
                       const enteredCount = articoli.filter(art => manualPrices[`${store.insegna}___${art.id}`] != null || trovaNelCatalogo(art, store.insegna, catalogo) != null).length;
 
                       return (
                         <div key={store.id} className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/50">
                           <button
                             onClick={() => setOpenAccordions({ ...openAccordions, [store.insegna]: !isOpen })}
-                            className="w-full p-4 flex flex-col gap-2 bg-white hover:bg-slate-50 transition text-left min-h-[44px]"
+                            className="w-full p-4 flex flex-col gap-2 bg-surface hover:bg-slate-50 transition text-left min-h-[44px]"
                           >
                             <div className="flex items-center justify-between w-full">
                               <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2 flex-wrap">
@@ -1222,19 +1491,19 @@ export default function App() {
                           </button>
 
                           {isOpen && (
-                            <div className="p-4 bg-white border-t border-slate-200 space-y-4">
+                            <div className="p-4 bg-surface border-t border-slate-200 space-y-4">
                               <a
                                 href={`https://www.google.com/search?q=${encodeURIComponent(`volantino ${store.insegna} ${store.comune} offerte valide oggi`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="w-full bg-[#1B5E20] hover:bg-emerald-800 text-white font-bold px-4 py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm min-h-[44px]"
+                                className="w-full bg-bugatti hover:bg-bugatti-deep text-white font-bold px-4 py-3 rounded-xl transition flex items-center justify-center gap-2 text-sm min-h-[44px]"
                               >
                                 <ExternalLink className="w-4 h-4 text-amber-300" />
                                 Apri volantino {store.insegna} ({store.comune})
                               </a>
 
                               <div className="space-y-3 pt-2">
-                                <h5 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Articoli della spesa:</h5>
+                                <h5 className="text-xs font-bold text-slate-700">Articoli della spesa:</h5>
                                 {articoli.map(art => {
                                   const priceKey = `${store.insegna}___${art.id}`;
                                   const entry = manualPrices[priceKey];
@@ -1311,7 +1580,7 @@ export default function App() {
                                                 localStorage.setItem('spesasmart_manual_prices_21040', JSON.stringify(updated));
                                                 avviaConfronto();
                                               }}
-                                              className="w-28 text-sm bg-white border border-slate-200 rounded-xl pl-7 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#1B5E20] font-mono font-bold"
+                                              className="w-28 text-sm bg-surface border border-slate-200 rounded-xl pl-7 pr-3 py-2 focus:outline-none focus:ring-2 focus:ring-bugatti-hi font-mono font-bold"
                                             />
                                           </div>
                                           <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
@@ -1330,7 +1599,7 @@ export default function App() {
                                                 localStorage.setItem('spesasmart_manual_prices_21040', JSON.stringify(updated));
                                                 avviaConfronto();
                                               }}
-                                              className="rounded text-[#1B5E20] focus:ring-[#1B5E20] w-4 h-4"
+                                              className="rounded text-bugatti-hi focus:ring-bugatti-hi w-4 h-4"
                                             />
                                             in offerta
                                           </label>
@@ -1363,7 +1632,7 @@ export default function App() {
                       return (
                         <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="space-y-1">
-                            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Vincitore Risparmio Unico</span>
+                            <span className="text-xs font-bold text-emerald-800">Vincitore Risparmio Unico</span>
                             <h4 className="text-xl font-extrabold text-slate-900">
                               {winner.insegna} — {winner.comune}
                             </h4>
@@ -1395,7 +1664,7 @@ export default function App() {
                           </div>
                           <div className="flex flex-col sm:items-end gap-2 text-right">
                             <div>
-                              <div className="text-2xl font-black text-[#1B5E20]">
+                              <div className="text-2xl font-extrabold cifre text-bugatti-hi">
                                 € {winner.totale.toFixed(2)}
                               </div>
                               {winner.risparmioOfferte > 0 && (
@@ -1408,7 +1677,7 @@ export default function App() {
                               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${winner.insegna} ${winner.indirizzo} ${winner.comune}`)}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-[#1B5E20] hover:bg-[#144417] px-3 py-1.5 rounded-xl shadow-sm transition"
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-white bg-bugatti hover:bg-bugatti-deep px-3 py-1.5 rounded-xl transition"
                             >
                               <ExternalLink className="w-3.5 h-3.5" /> Portami lì
                             </a>
@@ -1418,7 +1687,7 @@ export default function App() {
                     })()}
 
                     <div className="space-y-3">
-                      <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Classifica Insegne entro 10 km</h4>
+                      <h4 className="text-xs font-bold text-slate-500">Classifica insegne entro {raggioKm} km</h4>
                       <div className="space-y-2">
                         {classificaUnico.map((item, idx) => (
                           <div
@@ -1426,12 +1695,12 @@ export default function App() {
                             className={`p-4 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                               idx === 0
                                 ? 'bg-emerald-50/40 border-emerald-300 shadow-sm'
-                                : 'bg-white border-slate-200 hover:border-slate-300'
+                                : 'bg-surface border-slate-200 hover:border-slate-300'
                             }`}
                           >
                             <div className="flex items-center gap-3">
                               <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs ${
-                                idx === 0 ? 'bg-[#1B5E20] text-white' : 'bg-slate-100 text-slate-700'
+                                idx === 0 ? 'bg-bugatti text-white' : 'bg-slate-100 text-slate-700'
                               }`}>
                                 #{idx + 1}
                               </div>
@@ -1439,7 +1708,7 @@ export default function App() {
                                 <div className="flex items-center gap-2">
                                   <h5 className="font-bold text-slate-900 text-sm">{item.insegna}</h5>
                                   {idx === 0 && (
-                                    <span className="bg-amber-400 text-amber-950 font-black text-[10px] px-2 py-0.5 rounded-full shadow-sm">
+                                    <span className="bg-corsa text-white font-extrabold cifre text-[10px] px-2 py-0.5 rounded-full">
                                       MIGLIOR SCELTA UNICA
                                     </span>
                                   )}
@@ -1457,13 +1726,13 @@ export default function App() {
                                     )}
                                   </div>
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <span className="font-semibold text-slate-700">                                     {item.trovati === 0 ? (
-                                       <span className="text-amber-800 font-bold text-xs bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                         Non vende gli articoli della lista
-                                       </span>
-                                     ) : (
-                                       <span className="font-semibold text-slate-700">Articoli trovati: {item.trovati}/{articoli.length}</span>
-                                     )}: {item.trovati}/{articoli.length}</span>
+                                    {item.trovati === 0 ? (
+                                      <span className="text-amber-800 font-bold text-xs bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                        Non vende gli articoli della lista
+                                      </span>
+                                    ) : (
+                                      <span className="font-semibold text-slate-700">Articoli trovati: {item.trovati}/{articoli.length}</span>
+                                    )}
                                     <span>•</span>
                                     <span className="text-emerald-800 font-medium">
                                       Prezzi rilevati {item.prezziRilevati}/{articoli.length}
@@ -1479,7 +1748,7 @@ export default function App() {
                                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${item.insegna} ${item.indirizzo} ${item.comune}`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-xs font-bold text-[#1B5E20] bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 rounded-xl transition"
+                                className="inline-flex items-center gap-1 text-xs font-bold text-bugatti-hi bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 rounded-xl transition"
                               >
                                 <ExternalLink className="w-3 h-3" /> Portami lì
                               </a>
@@ -1491,7 +1760,7 @@ export default function App() {
                               )}
                               <div className="text-right">
                                 <div className="text-[10px] text-slate-400 font-semibold">Totale Stimato</div>
-                                <div className="text-lg font-black text-slate-900">€ {item.totale.toFixed(2)}</div>
+                                <div className="text-lg font-extrabold cifre text-slate-900">€ {item.totale.toFixed(2)}</div>
                               </div>
                             </div>
                           </div>
@@ -1505,80 +1774,121 @@ export default function App() {
             {/* TAB 2: Combinazione Mista Ottimale (Max 2 Negozi) */}
             {activeTab === 'misto' && (
               <div className="space-y-4">
-                <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <span className="text-xs font-bold text-amber-800 uppercase tracking-wider">Risparmio Extra Massimizzato</span>
-                    <h4 className="text-lg font-black text-amber-950">
-                      Combinazione Mista (Negozi consigliati: {combinazioneMista.negoziCoinvolti.join(' & ')})
-                    </h4>
-                    <p className="text-xs text-amber-800">
-                      Acquistando ogni articolo nel supermercato più conveniente tra i 2 negozi ottimali.
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className="text-2xl font-black text-[#1B5E20]">
-                      € {combinazioneMista.totaleMisto.toFixed(2)}
-                    </div>
-                    {combinazioneMista.risparmioExtra > 0 && (
-                      <span className="text-xs bg-emerald-600 text-white px-2.5 py-1 rounded-full font-bold shadow-sm">
-                        Risparmi altri € {combinazioneMista.risparmioExtra.toFixed(2)} in più!
-                      </span>
-                    )}
-                  </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <label className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col gap-1">
+                    <span className="font-semibold text-slate-600">Negozi al massimo</span>
+                    <select value={maxNegozi} onChange={e => setMaxNegozi(Number(e.target.value))} className="bg-surface border border-slate-200 rounded-lg px-2 py-1.5 text-sm">
+                      {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </label>
+                  <label className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col gap-1">
+                    <span className="font-semibold text-slate-600">Costo auto (€/km)</span>
+                    <input type="number" min="0" step="0.05" value={costoKm} onChange={e => setCostoKm(Math.max(0, Number(e.target.value) || 0))} className="bg-surface border border-slate-200 rounded-lg px-2 py-1.5 text-sm" />
+                  </label>
                 </div>
 
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                      Checklist In-Corsia (Spunta mentre fai la spesa)
-                    </h4>
-                    <span className="text-xs text-slate-400 font-medium">
-                      {Object.values(checkedItems).filter(Boolean).length} / {combinazioneMista.items.length} completati
-                    </span>
+                {!percorso?.migliore ? (
+                  <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900">
+                    Nessun prezzo disponibile per calcolare il giro: aggiorna il database prezzi o inserisci qualche prezzo a mano.
                   </div>
-
-                  <div className="space-y-2">
-                    {combinazioneMista.items.map((item, idx) => {
-                      const isChecked = !!checkedItems[idx];
-                      return (
-                        <div
-                          key={idx}
-                          onClick={() => setCheckedItems({ ...checkedItems, [idx]: !isChecked })}
-                          className={`p-3.5 rounded-2xl border transition flex items-center justify-between cursor-pointer ${
-                            isChecked
-                              ? 'bg-slate-100/70 border-slate-200 opacity-60 line-through'
-                              : 'bg-white border-slate-200 hover:border-emerald-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div className="text-emerald-700">
-                              {isChecked ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 text-slate-400" />}
-                            </div>
-                            <div>
-                              <div className="font-bold text-sm text-slate-900">{item.articolo.prodotto}</div>
-                              <div className="text-xs text-slate-500 flex items-center gap-2 mt-0.5">
-                                <span className="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">
-                                  {item.articolo.confezioni > 1 && item.articolo.formato ? `${item.articolo.confezioni} × ${item.articolo.formato}` : (item.articolo.formato || `${item.articolo.confezioni} pz`)}
-                                </span>
-                                <span>•</span>
-                                <span className="text-emerald-800 font-semibold">{item.match.insegna}</span>
-                                <span className="text-slate-400">({item.match.comune})</span>
-                              </div>
-                            </div>
+                ) : (() => {
+                  const m = percorso.migliore;
+                  const unico = percorso.perNumeroNegozi[0];
+                  return (
+                    <>
+                      <div className="bg-emerald-50 border border-emerald-200 border-l-2 border-l-corsa rounded-2xl p-4 space-y-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div>
+                            <span className="text-xs font-bold text-amber-800">Giro più conveniente</span>
+                            <h4 className="text-lg font-extrabold cifre text-amber-950">
+                              {m.tappe.map(t => t.negozio.insegna).join(' → ')}
+                            </h4>
+                            <p className="text-xs text-amber-800">
+                              Spesa € {m.spesa.toFixed(2)} + {m.km} km (€ {m.costoViaggio.toFixed(2)}) · {m.trovati}/{articoli.length} articoli
+                            </p>
                           </div>
                           <div className="text-right">
-                            <div className="text-sm font-black text-slate-900">
-                              € {item.costoTotale.toFixed(2)}
-                            </div>
-                            <div className="text-[10px] text-slate-400">
-                              € {(item.prezzoEffettivo).toFixed(2)} cad.
-                            </div>
+                            <div className="text-4xl font-extrabold cifre text-slate-950">€ {m.totale.toFixed(2)}</div>
+                            {unico && unico !== m && unico.totale > m.totale && (
+                              <span className="text-xs bg-bugatti text-white px-2.5 py-1 rounded-full font-bold">
+                                € {(unico.totale - m.totale).toFixed(2)} in meno di un solo negozio
+                              </span>
+                            )}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                        <a href={m.urlMappe} target="_blank" rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 bg-bugatti text-white text-xs font-bold px-3 py-2 rounded-xl">
+                          <Navigation className="w-3.5 h-3.5 text-amber-300" /> Apri il percorso in Google Maps
+                        </a>
+                        {m.mancanti.length > 0 && (
+                          <p className="text-xs text-red-700 font-semibold">
+                            Senza prezzo in questi negozi: {m.mancanti.map(a => a.prodotto).join(', ')}
+                          </p>
+                        )}
+                      </div>
+
+                      {percorso.perNumeroNegozi.length > 1 && (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs">
+                            <thead>
+                              <tr className="text-slate-500 text-left">
+                                <th className="py-1.5 pr-2">Negozi</th><th className="pr-2">Spesa</th><th className="pr-2">Km</th><th className="pr-2">Totale</th><th>Trovati</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {percorso.perNumeroNegozi.map((p, i) => (
+                                <tr key={i} className={`border-t border-slate-100 ${p === m ? 'font-bold text-bugatti-hi' : 'text-slate-700'}`}>
+                                  <td className="py-1.5 pr-2">{p.tappe.map(t => t.negozio.insegna).join(' + ')}</td>
+                                  <td className="pr-2">€ {p.spesa.toFixed(2)}</td>
+                                  <td className="pr-2">{p.km}</td>
+                                  <td className="pr-2">€ {p.totale.toFixed(2)}</td>
+                                  <td>{p.trovati}/{articoli.length}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-xs font-bold text-slate-500">Checklist per tappa (spunta mentre fai la spesa)</h4>
+                          <span className="text-xs text-slate-400 font-medium">
+                            {Object.values(checkedItems).filter(Boolean).length} / {m.trovati} completati
+                          </span>
+                        </div>
+                        {m.tappe.map((t, ti) => (
+                          <div key={t.negozio.id} className="space-y-2">
+                            <div className="flex items-center justify-between text-xs font-bold text-slate-800">
+                              <span>{ti + 1}. {t.negozio.insegna} <span className="font-normal text-slate-500">— {t.negozio.indirizzo} ({t.negozio.distanza} km){t.negozio.categoria ? ` · ${ETICHETTA_CATEGORIA[t.negozio.categoria]}` : ''}</span></span>
+                              <span>€ {t.spesa.toFixed(2)}</span>
+                            </div>
+                            {t.articoli.map(item => {
+                              const key = `${t.negozio.id}_${item.articolo.id}`;
+                              const isChecked = !!checkedItems[key];
+                              return (
+                                <div key={key} onClick={() => setCheckedItems({ ...checkedItems, [key]: !isChecked })}
+                                  className={`p-3 rounded-2xl border transition flex items-center justify-between cursor-pointer ${isChecked ? 'bg-slate-100/70 border-slate-200 opacity-60 line-through' : 'bg-surface border-slate-200 hover:border-emerald-300'}`}>
+                                  <div className="flex items-center gap-3">
+                                    <div className="text-emerald-700">{isChecked ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 text-slate-400" />}</div>
+                                    <div className="font-bold text-sm text-slate-900">
+                                      {item.articolo.prodotto}
+                                      <span className="ml-2 font-mono font-normal bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">× {item.articolo.confezioni}</span>
+                                    </div>
+                                  </div>
+                                  <div className="text-right">
+                                    <div className="text-sm font-extrabold cifre text-slate-900">€ {item.costo.toFixed(2)}</div>
+                                    <div className="text-[10px] text-slate-400">€ {item.prezzoUnitario.toFixed(2)} cad.</div>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             )}
 
@@ -1593,13 +1903,13 @@ export default function App() {
                       placeholder="Filtra per articolo o insegna..."
                       value={filterSearch}
                       onChange={e => setFilterSearch(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
+                      className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-bugatti-hi"
                     />
                   </div>
                   <select
                     value={filterInsegna}
                     onChange={e => setFilterInsegna(e.target.value)}
-                    className="py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
+                    className="py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-bugatti-hi"
                   >
                     <option value="Tutti">Tutte le insegne</option>
                     {Array.from(new Set(confronti.map(c => c.insegna))).map(ins => (
@@ -1610,7 +1920,7 @@ export default function App() {
 
                 <div className="overflow-x-auto border border-slate-200 rounded-2xl">
                   <table className="w-full text-left text-xs text-slate-700">
-                    <thead className="bg-slate-100 text-slate-800 font-bold uppercase tracking-wider border-b border-slate-200">
+                    <thead className="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
                       <tr>
                         <th className="p-3">Articolo / Rilevato</th>
                         <th className="p-3">Insegna & Località</th>
@@ -1640,7 +1950,7 @@ export default function App() {
                             </td>
                             <td className="p-3 text-right font-mono font-bold">
                               {c.disponibile !== false && c.prezzo_offerta !== null && c.prezzo_offerta !== undefined ? (
-                                <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md text-xs font-black shadow-xs">
+                                <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md whitespace-nowrap text-xs font-extrabold cifre shadow-xs">
                                   € {c.prezzo_offerta.toFixed(2)}
                                 </span>
                               ) : (
@@ -1703,7 +2013,7 @@ export default function App() {
                   className="w-full flex items-center justify-between text-xs font-bold text-emerald-900"
                 >
                   <span className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-[#1B5E20]" />
+                    <Sparkles className="w-4 h-4 text-bugatti-hi" />
                     Fonti Consultate Google Search ({fontiConsultate.length})
                   </span>
                   {showFontiSection ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -1735,7 +2045,7 @@ export default function App() {
       {/* OCR Review Modal: Controlla la lista */}
       {reviewingOcr && (
         <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-xl">
+          <div className="bg-surface rounded-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-extrabold text-slate-900">Controlla la lista</h3>
               <button onClick={() => setReviewingOcr(false)} className="text-slate-400 hover:text-slate-600 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center">✕</button>
@@ -1760,7 +2070,7 @@ export default function App() {
                         updated[idx].prodotto = e.target.value;
                         setExtractedOcrItems(updated);
                       }}
-                      className="flex-1 text-sm bg-white border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B5E20]"
+                      className="flex-1 text-sm bg-surface border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-bugatti-hi"
                     />
                     <button
                       onClick={() => setExtractedOcrItems(extractedOcrItems.filter((_, i) => i !== idx))}
@@ -1780,7 +2090,7 @@ export default function App() {
                         updated[idx].brand_preferito = e.target.value;
                         setExtractedOcrItems(updated);
                       }}
-                      className="flex-1 text-xs bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700"
+                      className="flex-1 text-xs bg-surface border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700"
                     />
                     <input
                       type="number"
@@ -1792,7 +2102,7 @@ export default function App() {
                         updated[idx].confezioni = Number(e.target.value) || 1;
                         setExtractedOcrItems(updated);
                       }}
-                      className="w-16 text-xs bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-center font-mono"
+                      className="w-16 text-xs bg-surface border border-slate-200 rounded-xl px-2 py-1.5 text-center font-mono"
                     />
                     <input
                       type="text"
@@ -1803,7 +2113,7 @@ export default function App() {
                         updated[idx].formato = e.target.value;
                         setExtractedOcrItems(updated);
                       }}
-                      className="w-24 text-xs bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700"
+                      className="w-24 text-xs bg-surface border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700"
                     />
                   </div>
                   {item.sicurezza === 'bassa' && (
@@ -1816,7 +2126,7 @@ export default function App() {
             </div>
             <button
               onClick={confermaListaOcr}
-              className="w-full bg-[#1B5E20] hover:bg-emerald-800 text-white font-black py-3.5 px-6 rounded-2xl shadow-lg transition flex items-center justify-center gap-2 min-h-[48px]"
+              className="w-full bg-bugatti hover:bg-bugatti-deep text-white font-extrabold cifre py-3.5 px-6 rounded-2xl shadow-lg transition flex items-center justify-center gap-2 min-h-[48px]"
             >
               Trova le offerte <Sparkles className="w-5 h-5 text-amber-300" />
             </button>
@@ -1827,10 +2137,10 @@ export default function App() {
       {/* History Modal */}
       {showHistoryModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-xl animate-scale-up max-h-[85vh] overflow-y-auto">
+          <div className="bg-surface rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl animate-scale-up max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <History className="w-5 h-5 text-[#1B5E20]" />
+                <History className="w-5 h-5 text-bugatti-hi" />
                 Storico Liste Salvate ({storico.length})
               </h3>
               <button
@@ -1862,7 +2172,7 @@ export default function App() {
                     </div>
                     <button
                       onClick={() => caricaDaStorico(item)}
-                      className="bg-[#1B5E20] hover:bg-emerald-800 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition"
+                      className="bg-bugatti hover:bg-bugatti-deep text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition"
                     >
                       Carica
                     </button>
@@ -1876,7 +2186,7 @@ export default function App() {
 
       {/* Footer info */}
       <footer className="text-center text-xs text-slate-400 mt-12 py-4">
-        <p>SpesaSmart 21040 — Perimetro 10 km Gornate Olona (VA) • Prezzi dai siti delle insegne e inserimento manuale</p>
+        <p>SpesaSmart — negozi da OpenStreetMap (© contributori OSM) • Prezzi dai siti delle insegne e inserimento manuale</p>
       </footer>
     </div>
   );

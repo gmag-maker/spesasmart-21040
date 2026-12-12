@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePrezzo, parseFormato, prezzoUnitario, somiglianza, parseValidita, daJson, daJsonLd, completa } from '../estrattori.mjs';
+import { parsePrezzo, parseFormato, formatoDaUrl, prezzoUnitario, somiglianza, parseValidita, daJson, daJsonLd, completa } from '../estrattori.mjs';
 import { parseRobots, consentito } from '../robots.mjs';
 
 test('prezzi in formato italiano', () => {
@@ -73,4 +73,13 @@ test('pulizia nomi', () => {
 test('prezzi in centesimi nelle risposte JSON', () => {
   const r = daJson({ items: [{ name: 'Mascarpone', price: 369 }, { name: 'Latte', price: 119 }, { name: 'Pollo', price: 399 }] });
   assert.deepEqual(r.map(p => p.prezzo).sort(), [1.19, 3.69, 3.99]);
+});
+
+test('formato ricavato dall indirizzo del prodotto', () => {
+  assert.equal(formatoDaUrl('https://www.tigros.it/vermicelli-n7-barilla-gr500').base, 500);
+  assert.equal(formatoDaUrl('https://www.tigros.it/latte-buono-digeribile-uht-lt1-zymil').base, 1000);
+  assert.equal(formatoDaUrl('https://www.tigros.it/spaghetti-n305-500-g-barilla-al-bronzo').base, 500);
+  assert.equal(formatoDaUrl('https://www.carrefour.it/p/aia-bonroll-0680-kg/8008110042943.html').base, 680);
+  assert.equal(formatoDaUrl('https://www.tigros.it/search?q=latte'), null);
+  assert.equal(formatoDaUrl(null), null);
 });

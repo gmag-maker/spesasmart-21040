@@ -1,11 +1,11 @@
 // SpesaSmart 21040 — service worker
 // Rete prima di tutto: con connessione si carica sempre l'ultima versione dell'app;
 // la copia salvata serve solo quando si è offline.
-const CACHE = 'spesasmart-v2';
+const CACHE = 'spesasmart-v5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['/', '/index.html'])));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './index.html'])));
 });
 
 self.addEventListener('activate', (event) => {
@@ -28,6 +28,6 @@ self.addEventListener('fetch', (event) => {
         }
         return risposta;
       })
-      .catch(() => caches.match(req).then((r) => r || caches.match('/')))
+      .catch(() => caches.match(req).then((r) => r || caches.match('./')))
   );
 });

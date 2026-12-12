@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SpesaSmart 21040 | Confronto Prezzi Supermercati Gornate Olona</title>
-    <meta name="description" content="Scansiona la lista della spesa e confronta i prezzi nei supermercati entro 10 km da Gornate Olona (VA)." />
-    <meta property="og:title" content="SpesaSmart 21040 | Confronto Prezzi Supermercati Gornate Olona" />
-    <meta property="og:description" content="Scansiona la lista della spesa e confronta i prezzi nei supermercati entro 10 km da Gornate Olona (VA)." />
+    <title>SpesaSmart | Confronto prezzi e giro spesa</title>
+    <meta name="description" content="Confronta i prezzi di supermercati, iper e negozi casa/persona vicino a te e organizza il giro spesa più conveniente." />
+    <meta property="og:title" content="SpesaSmart | Confronto prezzi e giro spesa" />
+    <meta property="og:description" content="Confronta i prezzi di supermercati, iper e negozi casa/persona vicino a te e organizza il giro spesa più conveniente." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#1B5E20" />
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="theme-color" content="#0A3A86" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="SpesaSmart" />
@@ -20,7 +20,7 @@
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
         });
       }
     </script>

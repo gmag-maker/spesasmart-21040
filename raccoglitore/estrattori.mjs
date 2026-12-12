@@ -47,6 +47,20 @@ export function parseFormato(testo) {
   return best;
 }
 
+// Formato ricavato dall'indirizzo della scheda prodotto, quando nome e dati non lo riportano.
+// "…/latte-buono-digeribile-uht-lt1-zymil" -> 1 l ; "…/vermicelli-n7-barilla-gr500" -> 500 g
+export function formatoDaUrl(url) {
+  if (!url) return null;
+  let percorso;
+  try { percorso = decodeURIComponent(new URL(url, 'https://x.invalid').pathname); } catch { return null; }
+  let t = percorso.toLowerCase().replace(/\.html?$/, '').replace(/[-_/+]+/g, ' ');
+  // unità prima del numero: gr500, lt1, ml750, kg1
+  t = t.replace(/\b(kg|gr|g|lt|l|ml|cl)(\d+(?:[.,]\d+)?)\b/g, '$2 $1');
+  // "0680 kg" nello slug sta per 0,680 kg
+  t = t.replace(/\b0(\d{2,3})\s+(kg|l|lt)\b/g, '0.$1 $2');
+  return parseFormato(t);
+}
+
 export function prezzoUnitario(prezzo, formato) {
   if (!prezzo || !formato) return null;
   if (formato.dim === 'g') return { valore: round2(prezzo / formato.base * 1000), unita: '€/kg' };
@@ -253,8 +267,9 @@ export function completa(prodotti, { insegna, rilevatoIl, base, query, validitaP
     const formato = p.origine === 'dom'
       ? (parseFormato(nome) || parseFormato(p.formato))
       : (parseFormato(p.formato) || parseFormato(nome));
+    const formatoFinale = formato || formatoDaUrl(p.url);
     if (p.origine === 'dom') p.formato = null;
-    const pu = prezzoUnitario(p.prezzo, formato);
+    const pu = prezzoUnitario(p.prezzo, formatoFinale);
     let url = p.url || null;
     if (url && base) { try { url = new URL(url, base).href; } catch { url = null; } }
     const inOfferta = !!(p.prezzoPieno && p.prezzoPieno > p.prezzo) || !!p.inOfferta;
@@ -262,7 +277,7 @@ export function completa(prodotti, { insegna, rilevatoIl, base, query, validitaP
       insegna,
       nome,
       marca: p.marca || null,
-      formato: formato ? formato.testo : (p.formato || null),
+      formato: formatoFinale ? formatoFinale.testo : (p.formato || null),
       prezzo: p.prezzo,
       prezzoPieno: inOfferta ? (p.prezzoPieno || null) : null,
       inOfferta,

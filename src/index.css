@@ -1,1 +1,111 @@
+@import '@fontsource/saira/latin-400.css';
+@import '@fontsource/saira/latin-500.css';
+@import '@fontsource/saira/latin-600.css';
+@import '@fontsource/saira/latin-700.css';
+@import '@fontsource/saira-condensed/latin-600.css';
+@import '@fontsource/saira-condensed/latin-700.css';
+@import '@fontsource/saira-condensed/latin-800.css';
 @import "tailwindcss";
+
+/*
+  Carbonio, blu Bugatti, rosso corsa (solo un filetto).
+  Le scale chiare di Tailwind sono invertite: 50 = superficie scura, 900 = testo chiaro.
+  Così tutta l'interfaccia passa al tema carbonio senza toccare ogni componente.
+*/
+@theme {
+  --font-sans: 'Saira', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Saira Condensed', 'Saira', ui-sans-serif, sans-serif;
+  --font-mono: 'Saira Condensed', ui-monospace, monospace;
+
+  --color-carbon: #121417;
+  --color-surface: #1b1e22;
+  --color-bugatti: #0a3a86;
+  --color-bugatti-hi: #4c8bea;
+  --color-bugatti-deep: #072a63;
+  --color-corsa: #c8102e;
+  --color-corsa-hi: #e0384f;
+
+  /* alluminio / carbonio */
+  --color-slate-50: #22262c;
+  --color-slate-100: #2a2f36;
+  --color-slate-200: #353b43;
+  --color-slate-300: #48505a;
+  --color-slate-400: #6e7783;
+  --color-slate-500: #8c96a3;
+  --color-slate-600: #a9b2bd;
+  --color-slate-700: #c3cad3;
+  --color-slate-800: #d7dde4;
+  --color-slate-900: #e6eaef;
+  --color-slate-950: #f3f5f8;
+
+  /* blu Bugatti */
+  --color-emerald-50: #13213a;
+  --color-emerald-100: #172a4b;
+  --color-emerald-200: #1f3a66;
+  --color-emerald-300: #8fb6f5;
+  --color-emerald-400: #6b9ef0;
+  --color-emerald-500: #4c8bea;
+  --color-emerald-600: #0a3a86;
+  --color-emerald-700: #7aa9f2;
+  --color-emerald-800: #9cc0f7;
+  --color-emerald-900: #bdd5fa;
+  --color-emerald-950: #dde9fd;
+
+  /* avvisi: acciaio azzurrato, niente giallo */
+  --color-amber-50: #1d2430;
+  --color-amber-100: #243042;
+  --color-amber-200: #2f3d54;
+  --color-amber-300: #b8cff2;
+  --color-amber-400: #4c8bea;
+  --color-amber-500: #8fb6f5;
+  --color-amber-600: #9cc0f7;
+  --color-amber-700: #a9c4ea;
+  --color-amber-800: #c1d3ee;
+  --color-amber-900: #d5e2f5;
+  --color-amber-950: #e8f0fb;
+
+  /* errori: rosso corsa */
+  --color-red-50: #2a1518;
+  --color-red-100: #3a181d;
+  --color-red-200: #5c1f27;
+  --color-red-500: #e0384f;
+  --color-red-600: #f07383;
+  --color-red-700: #f3909c;
+  --color-red-800: #f6abb4;
+  --color-red-900: #fac6cc;
+}
+
+:root { color-scheme: dark; }
+
+body { background: var(--color-carbon); }
+
+/* trama in fibra di carbonio: intreccio 2x2 a 45° */
+.carbonio {
+  background-color: #121417;
+  background-image:
+    linear-gradient(45deg, rgba(255,255,255,.028) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.028) 75%),
+    linear-gradient(45deg, rgba(255,255,255,.028) 25%, transparent 25%, transparent 75%, rgba(255,255,255,.028) 75%),
+    linear-gradient(135deg, rgba(0,0,0,.35) 25%, transparent 25%, transparent 75%, rgba(0,0,0,.35) 75%);
+  background-size: 8px 8px, 8px 8px, 8px 8px;
+  background-position: 0 0, 4px 4px, 0 0;
+}
+
+/* filetto della testata: blu Bugatti con una riga sottile di rosso corsa */
+.filetto {
+  height: 4px;
+  background: linear-gradient(var(--color-bugatti-hi), var(--color-bugatti-hi)) top / 100% 3px no-repeat,
+              linear-gradient(var(--color-corsa), var(--color-corsa)) bottom / 100% 1px no-repeat;
+}
+
+.cifre { font-family: var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: 0.005em; }
+
+:focus-visible { outline: 2px solid var(--color-bugatti-hi); outline-offset: 2px; }
+
+input, select, textarea { color: var(--color-slate-900); }
+input::placeholder { color: var(--color-slate-400); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

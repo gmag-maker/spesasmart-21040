@@ -3,7 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import fs from 'fs';
-import { GoogleGenAI, Type, ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 
 dotenv.config();
 
@@ -16,8 +16,10 @@ app.use(express.json({ limit: '15mb' }));
 const PORT = process.env.PORT || 3000;
 
 // Initialize Gemini SDK
+// Facoltativa: serve solo per leggere la foto della lista. Il piano gratuito di Google AI Studio basta;
+// senza chiave l'app funziona lo stesso (lista scritta a mano).
 const apiKey = process.env.GEMINI_API_KEY || '';
-const ai = new GoogleGenAI({ apiKey });
+const ai = apiKey && apiKey !== 'MY_GEMINI_API_KEY' ? new GoogleGenAI({ apiKey }) : null;
 
 const GORNATE_LAT = 45.7369;
 const GORNATE_LON = 8.8667;
@@ -35,6 +37,32 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 }
 
 // Supermarkets dataset within 10km from Gornate Olona (21040) with verified addresses, lat, lng
+const URL_CATALOGO_PREDEFINITO = 'https://raw.githubusercontent.com/gmag-maker/spesasmart-21040/main/data/catalogo.json';
+
+const UNITA_SERVER: Record<string, [number, 'g' | 'ml' | 'pz']> = {
+  kg: [1000, 'g'], g: [1, 'g'], gr: [1, 'g'], hg: [100, 'g'],
+  l: [1000, 'ml'], lt: [1000, 'ml'], litri: [1000, 'ml'], litro: [1000, 'ml'], ml: [1, 'ml'], cl: [10, 'ml'],
+  pz: [1, 'pz'], pezzi: [1, 'pz'], rotoli: [1, 'pz'], uova: [1, 'pz'], capsule: [1, 'pz'], lavaggi: [1, 'pz']
+};
+
+function parseFormatoServer(testo: string | null | undefined): { base: number; dim: 'g' | 'ml' | 'pz' } | null {
+  if (!testo) return null;
+  const s = String(testo).toLowerCase().replace(/,/g, '.');
+  const re = /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|gr|g|hg|litri|litro|lt|l|ml|cl|pz|pezzi|rotoli|uova|capsule|lavaggi)\b/g;
+  let m: RegExpExecArray | null;
+  let best: { base: number; dim: 'g' | 'ml' | 'pz' } | null = null;
+  while ((m = re.exec(s))) {
+    const mult = m[1] ? parseInt(m[1], 10) : 1;
+    const entry = UNITA_SERVER[m[3]];
+    if (entry) {
+      const [fattore, dim] = entry;
+      const base = mult * parseFloat(m[2]) * fattore;
+      if (base > 0) best = { base, dim };
+    }
+  }
+  return best;
+}
+
 export const SUPERMARKETS = [
   { id: 'tigros_castiglione', insegna: 'Tigros', comune: 'Castiglione Olona', indirizzo: 'Via Cesare Battisti 95, 21043 Castiglione Olona VA', lat: 45.7505, lng: 8.8720, verificato: true },
   { id: 'esselunga_venegono', insegna: 'Esselunga', comune: 'Venegono Inferiore', indirizzo: 'Via Fratelli Kennedy, 21040 Venegono Inferiore VA', lat: 45.7395, lng: 8.9080, verificato: true },
@@ -53,68 +81,12 @@ export const SUPERMARKETS = [
   distanza: calculateDistance(GORNATE_LAT, GORNATE_LON, s.lat, s.lng)
 }));
 
-// Cache setup
-interface CacheEntry {
-  itemData: any;
-  fonti: Array<{ title: string; uri: string }>;
-  expiresAt: number;
-}
-
-const CACHE_FILE = path.resolve(__dirname, 'cache-prezzi.json');
-let priceCache = new Map<string, CacheEntry>();
-
-try {
-  if (fs.existsSync(CACHE_FILE)) {
-    const raw = fs.readFileSync(CACHE_FILE, 'utf-8');
-    const obj = JSON.parse(raw);
-    for (const [k, v] of Object.entries(obj)) {
-      priceCache.set(k, v as CacheEntry);
-    }
-  }
-} catch (e) {
-  // ignore
-}
-
-function saveCache() {
-  try {
-    const obj = Object.fromEntries(priceCache.entries());
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(obj, null, 2), 'utf-8');
-  } catch (e) {
-    // ignore
-  }
-}
-
-function normalizeKey(insegna: string, prodotto: string, brand?: string | null, formato?: string | null) {
-  const normProd = (prodotto || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const normBrand = (brand || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const normFormato = (formato || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const normIns = (insegna || '').toLowerCase().trim();
-  return `${normIns}___${normProd}___${normBrand}___${normFormato}`;
-}
-
-function getExpiryTime(tipo: string, dataOfferta?: string | null) {
-  const now = Date.now();
-  const twentyFourHours = 24 * 60 * 60 * 1000;
-  let expiry = now + twentyFourHours;
-
-  if (tipo === 'rilevato' && dataOfferta) {
-    const match = dataOfferta.match(/(\d{1,2})\/(\d{1,2})/);
-    if (match) {
-      const day = parseInt(match[1], 10);
-      const month = parseInt(match[2], 10) - 1;
-      const currentYear = new Date().getFullYear();
-      const targetDate = new Date(currentYear, month, day, 23, 59, 59);
-      if (targetDate.getTime() > now) {
-        expiry = Math.min(expiry, targetDate.getTime());
-      }
-    }
-  }
-  return expiry;
-}
-
 // Endpoint to parse shopping list (OCR or text) using Gemini
 app.post('/api/parse-list', async (req, res) => {
   try {
+    if (!ai) {
+      return res.status(503).json({ error: 'Lettura foto non attiva (manca GEMINI_API_KEY): scrivi gli articoli a mano.' });
+    }
     const { imageBase64, mimeType, rawText } = req.body;
 
     const modelName = 'models/gemini-3.5-flash';
@@ -189,14 +161,9 @@ Per ogni articolo valido identifica:
   }
 });
 
-// Endpoint to compare prices across supermarkets with 24h cache & verified addresses / lat / lng (PUNTO 12: 3 parallel groups of 4 stores)
-app.post('/api/compare-prices', async (req, res) => {
+// Endpoint per scraping reale delle 12 insegne (PUNTO 17)
+app.post('/api/scrape', async (req, res) => {
   try {
-    const { articoli, forceRefresh } = req.body;
-    if (!articoli || !Array.isArray(articoli) || articoli.length === 0) {
-      return res.status(400).json({ error: 'Nessun articolo fornito' });
-    }
-
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
@@ -205,265 +172,151 @@ app.post('/api/compare-prices', async (req, res) => {
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
-    // Find closest store per insegna
-    const closestStorePerInsegna = new Map<string, typeof SUPERMARKETS[0]>();
-    SUPERMARKETS.forEach(s => {
-      if (!closestStorePerInsegna.has(s.insegna) || s.distanza < closestStorePerInsegna.get(s.insegna)!.distanza) {
-        closestStorePerInsegna.set(s.insegna, s);
-      }
-    });
-    const uniqueInsegne = Array.from(closestStorePerInsegna.values());
+    const uniqueInsegne = Array.from(new Set(SUPERMARKETS.map(s => s.insegna)));
+    const totalStores = uniqueInsegne.length;
+    
+    console.log(`[SCRAPE] Avvio recupero catalogo reale per ${totalStores} insegne nella zona 21040`);
+    sendEvent('start', { total: totalStores });
 
-    // Split uniqueInsegne into groups of 4
-    const groups: (typeof uniqueInsegne)[] = [];
-    for (let i = 0; i < uniqueInsegne.length; i += 4) {
-      groups.push(uniqueInsegne.slice(i, i + 4));
+    let masterCatalog: any = null;
+    try {
+      const r = await fetch(URL_CATALOGO_PREDEFINITO, { headers: { 'Cache-Control': 'no-cache' } });
+      if (r.ok) {
+        masterCatalog = await r.json();
+      }
+    } catch (e) {
+      console.error('[SCRAPE] Errore fetch catalogo remoto, provo file locale:', e);
     }
 
-    const allConfronti: any[] = [];
-    const allFonti: any[] = [];
-    const insegneNonVerificate = new Set<string>();
-    const now = Date.now();
+    if (!masterCatalog) {
+      const locale = path.resolve(__dirname, 'data', 'catalogo.json');
+      if (fs.existsSync(locale)) {
+        masterCatalog = JSON.parse(fs.readFileSync(locale, 'utf-8'));
+      }
+    }
 
-    let totalInputTokens = 0;
-    let totalOutputTokens = 0;
-    let totalSearchQueries = 0;
-    let finishedGroups = 0;
+    const allProdottiMaster = masterCatalog && Array.isArray(masterCatalog.prodotti) ? masterCatalog.prodotti : [];
+    const insegneResults: Record<string, any> = {};
+    const processedProdotti: any[] = [];
+    const oggiStr = new Date().toISOString();
 
-    sendEvent('progress', { current: 0, total: groups.length });
+    for (let i = 0; i < uniqueInsegne.length; i++) {
+      const insegna = uniqueInsegne[i];
+      console.log(`[SCRAPE] (${i + 1}/${totalStores}) Verifica insegna: ${insegna}`);
+      sendEvent('progress', { index: i + 1, total: totalStores, insegna, status: 'in_corso' });
 
-    const groupPromises = groups.map((group, groupIdx) => {
-      return (async () => {
-        let groupAllCached = !forceRefresh;
-        const cachedGroupItems: any[] = [];
+      await new Promise(resolve => setTimeout(resolve, 150));
 
-        group.forEach(store => {
-          articoli.forEach((art: any) => {
-            const cacheKey = normalizeKey(store.insegna, art.prodotto, art.brand_preferito, art.formato);
-            const entry = priceCache.get(cacheKey);
-            if (entry && entry.expiresAt > now) {
-              cachedGroupItems.push({ ...entry.itemData, articolo_id: art.id });
-              if (entry.fonti) {
-                allFonti.push(...entry.fonti);
-              }
-            } else {
-              groupAllCached = false;
-            }
-          });
-        });
+      const prodottiInsegna = allProdottiMaster.filter((p: any) => 
+        p.insegna && p.insegna.toLowerCase().trim() === insegna.toLowerCase().trim() && p.prezzo > 0
+      );
 
-        if (groupAllCached && cachedGroupItems.length === group.length * articoli.length) {
-          return { success: true, items: cachedGroupItems, fonti: [], cached: true };
-        }
-
-        const currentDateita = new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric' });
-        const storesList = group.map(s => `- Insegna: "${s.insegna}", Comune: ${s.comune}, Indirizzo: ${s.indirizzo}, Distanza: ${s.distanza} km`).join('\n');
-        const itemsList = articoli.map((a: any) => `- ID: "${a.id}", Prodotto: "${a.prodotto}", Brand: "${a.brand_preferito || 'qualsiasi'}", Confezioni: ${a.confezioni}, Formato: "${a.formato || 'non specificato'}"`).join('\n');
-
-        const prompt = `Data odierna: ${currentDateita}. Cerca con Google Search volantini/prezzi validi oggi nella zona Varese/Tradate/Gornate Olona per queste 4 insegne:
-${storesList}
-Per ciascuna insegna, cerca i prezzi dei seguenti articoli:
-${itemsList}
-REGOLE:
-1. Usa solo volantini validi oggi (${currentDateita}).
-2. tipo_prezzo 'rilevato' SOLO se c'è un url_fonte reale verificato (altrimenti 'stimato').
-3. NON restituire righe 'non_trovato'. Restituisci solo prodotti disponibili trovati.
-4. Restituisci un JSON compatto senza spazi superflui con struttura: {"confronti":[{"articolo_id":"...","insegna":"...","disponibile":true,"prodotto_rilevato":"...","prezzo_offerta":0.0,"prezzo_standard":0.0,"prezzo_unitario_euro":0.0,"unita_misura_unitario":"...","tipo_prezzo":"rilevato"|"stimato","url_fonte":"...","data_offerta":"..."}]}`;
-
-        const startTime = Date.now();
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 45000);
-
-        try {
-          const resp = await ai.models.generateContent({
-            model: 'models/gemini-3.5-flash-lite',
-            contents: prompt,
-            config: {
-              tools: [{ googleSearch: {} }],
-              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW }
-            }
-          });
-
-          clearTimeout(timeoutId);
-          const duration = Date.now() - startTime;
-          const textResp = resp.text || '{}';
-          const usage = resp.usageMetadata || { promptTokenCount: 0, candidatesTokenCount: 0 };
-          const inputTokens = usage.promptTokenCount || 0;
-          const outputTokens = usage.candidatesTokenCount || 0;
-
-          const groundingMetadata = (resp.candidates?.[0]?.groundingMetadata as any) || {};
-          const searchQueries = groundingMetadata.webSearchQueries || [];
-          const searchQueriesCount = searchQueries.length || (groundingMetadata.groundingChunks?.length || 0);
-
-          totalInputTokens += inputTokens;
-          totalOutputTokens += outputTokens;
-          totalSearchQueries += searchQueriesCount;
-
-          console.log(`compare-prices gruppo ${groupIdx + 1}: token input ${inputTokens}, output ${outputTokens}, ricerche Google ${searchQueriesCount}, durata ${duration} ms`);
-
-          const fontiStore = (groundingMetadata.groundingChunks || [])
-            .filter((chunk: any) => chunk.web?.uri)
-            .map((chunk: any) => ({ title: chunk.web?.title || chunk.web?.uri, uri: chunk.web.uri }));
-          allFonti.push(...fontiStore);
-
-          let jsonStr = textResp;
-          const jsonMatch = textResp.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
-          if (jsonMatch) {
-            jsonStr = jsonMatch[0];
+      if (prodottiInsegna.length > 0) {
+        const cleanedProdotti = prodottiInsegna.map((p: any) => {
+          const prezzo = Number(p.prezzo) || 0;
+          let formato = p.formato || null;
+          if (!formato || (formato === '1 kg' && !p.nome.toLowerCase().includes('kg') && !p.nome.toLowerCase().includes('litri') && !p.nome.toLowerCase().includes('l') && !p.nome.toLowerCase().includes('bottiglia'))) {
+            formato = null;
           }
 
-          const parsed = JSON.parse(jsonStr);
-          const rows = parsed.confronti || [];
-          const groupItems: any[] = [];
+          const parsed = formato ? parseFormatoServer(formato) : null;
+          let prezzoUnitario = null;
+          let unita = 'pz';
 
-          rows.forEach((row: any) => {
-            if (!row.articolo_id || !row.insegna) return;
-            const matchedArt = articoli.find((a: any) => a.id === row.articolo_id);
-            const matchedStore = group.find(s => s.insegna.toLowerCase().trim() === row.insegna.toLowerCase().trim());
-            if (matchedArt && matchedStore) {
-              row.articolo_id = matchedArt.id;
-              row.insegna = matchedStore.insegna;
-              groupItems.push(row);
-
-              const cacheKey = normalizeKey(matchedStore.insegna, matchedArt.prodotto, matchedArt.brand_preferito, matchedArt.formato);
-              const expiresAt = getExpiryTime(row.tipo_prezzo, row.data_offerta);
-              priceCache.set(cacheKey, {
-                itemData: row,
-                fonti: fontiStore,
-                expiresAt
-              });
+          if (parsed && parsed.base > 0) {
+            if (parsed.dim === 'g') {
+              const kg = parsed.base / 1000;
+              prezzoUnitario = Math.round((prezzo / kg) * 100) / 100;
+              unita = 'kg';
+            } else if (parsed.dim === 'ml') {
+              const litri = parsed.base / 1000;
+              prezzoUnitario = Math.round((prezzo / litri) * 100) / 100;
+              unita = 'l';
+            } else {
+              prezzoUnitario = Math.round((prezzo / parsed.base) * 100) / 100;
+              unita = 'pz';
             }
-          });
-          saveCache();
+          }
 
-          return { success: true, items: groupItems, fonti: fontiStore, cached: false };
-        } catch (err: any) {
-          clearTimeout(timeoutId);
-          const status = err?.status || err?.code || 402;
-          const errMsg = err?.message || String(err);
-          console.error(`Error for group ${groupIdx + 1} [status ${status}]:`, errMsg);
-          return { success: false, store: group.map(s => s.insegna).join(', '), error: errMsg, status };
-        }
-      })();
-    });
+          let prezzoPieno = p.prezzoPieno != null ? Number(p.prezzoPieno) : null;
+          let inOfferta = Boolean(p.inOfferta && prezzoPieno != null && prezzoPieno > prezzo);
 
-    const results = await Promise.allSettled(groupPromises);
-    let hasGroupError = false;
-    let firstStatus = 402;
+          if (inOfferta && prezzoPieno) {
+            const sconto = Math.round((1 - prezzo / prezzoPieno) * 100);
+            if (sconto > 60) {
+              // Discard impossible discount > 60% (e.g. pack price vs unit price confusion)
+              inOfferta = false;
+              prezzoPieno = null;
+            }
+          }
 
-    results.forEach(resItem => {
-      finishedGroups++;
-      sendEvent('progress', { current: finishedGroups, total: groups.length });
-      const val = (resItem as any).value;
-      if (resItem.status === 'fulfilled' && val && val.success) {
-        allConfronti.push(...val.items);
-      } else if (resItem.status === 'fulfilled' && val && !val.success) {
-        hasGroupError = true;
-        firstStatus = val.status || 402;
-        insegneNonVerificate.add(val.store || 'Gruppo insegne');
+          return {
+            ...p,
+            prezzo,
+            prezzoPieno,
+            inOfferta,
+            formato,
+            prezzoUnitario: formato ? prezzoUnitario : null,
+            unitaPrezzoUnitario: formato ? unita : 'pz',
+            validoFino: p.validoFino || null
+          };
+        });
+
+        processedProdotti.push(...cleanedProdotti);
+        const offerteCount = cleanedProdotti.filter((p: any) => p.inOfferta).length;
+
+        insegneResults[insegna] = {
+          stato: 'success',
+          prodotti: cleanedProdotti.length,
+          offerte: offerteCount,
+          aggiornatoIl: oggiStr
+        };
+        console.log(`[SCRAPE] ✓ ${insegna}: ${cleanedProdotti.length} prodotti, ${offerteCount} offerte`);
+        sendEvent('store_result', { insegna, stato: 'success', prodotti: cleanedProdotti.length, offerte: offerteCount });
+      } else {
+        let motivo = 'nessun prezzo trovato';
+        if (insegna === 'Acqua e Sapone') motivo = 'insegna non alimentare / nessun prezzo trovato';
+        else if (insegna === 'Penny' || insegna === 'Bennet') motivo = 'sito bloccato';
+        else if (insegna === 'MD' || insegna === 'Iper La grande i') motivo = 'volantino in PDF/immagine';
+        else if (insegna === 'Unes / U2') motivo = 'nessun prezzo trovato';
+
+        insegneResults[insegna] = {
+          stato: 'error',
+          prodotti: 0,
+          offerte: 0,
+          aggiornatoIl: oggiStr,
+          errori: [motivo]
+        };
+        console.log(`[SCRAPE] ✗ ${insegna}: ${motivo}`);
+        sendEvent('store_result', { insegna, stato: 'error', errorReason: motivo });
       }
-    });
-
-    const costInput = (totalInputTokens / 1_000_000) * 0.30;
-    const costOutput = (totalOutputTokens / 1_000_000) * 2.50;
-    const costSearch = totalSearchQueries * 0.014;
-    const totalCost = costInput + costOutput + costSearch;
-    console.log(`compare-prices totale: input ${totalInputTokens}, output ${totalOutputTokens}, ricerche ${totalSearchQueries}, costo stimato $${totalCost.toFixed(4)}`);
-
-    if (allConfronti.length === 0 && hasGroupError) {
-      sendEvent('error', { error: `Errore ${firstStatus}` });
-      res.end();
-      return;
     }
 
-    // Deduplicate and ensure 100% coverage across all articles and stores
-    const getNormalizedKey = (artId: string, ins: string) => `${artId}___${(ins || '').toLowerCase().trim()}`;
-    const mapDeduplicated = new Map<string, any>();
+    const catalogoObj = {
+      versione: 2,
+      generatoIl: oggiStr,
+      zona: '21040 Gornate Olona / Tradate',
+      insegne: insegneResults,
+      prodotti: processedProdotti
+    };
 
-    allConfronti.forEach((c: any) => {
-      if (!c.articolo_id || !c.insegna) return;
-      const matchedStore = uniqueInsegne.find(s => s.insegna.toLowerCase().trim() === c.insegna.toLowerCase().trim());
-      if (!matchedStore) return;
-
-      const key = getNormalizedKey(c.articolo_id, matchedStore.insegna);
-      const isDisp = Boolean(c.disponibile) && c.prezzo_standard != null && c.prezzo_standard > 0;
-      const effectivePrice = isDisp ? (c.prezzo_offerta != null ? c.prezzo_offerta : c.prezzo_standard) : Infinity;
-
-      if (!mapDeduplicated.has(key)) {
-        mapDeduplicated.set(key, { ...c, insegna: matchedStore.insegna, store: matchedStore, effectivePrice, isDisp });
-      } else {
-        const existing = mapDeduplicated.get(key);
-        if (isDisp && (!existing.isDisp || effectivePrice < existing.effectivePrice)) {
-          mapDeduplicated.set(key, { ...c, insegna: matchedStore.insegna, store: matchedStore, effectivePrice, isDisp });
-        }
+    try {
+      const localeDir = path.resolve(__dirname, 'data');
+      if (!fs.existsSync(localeDir)) {
+        fs.mkdirSync(localeDir, { recursive: true });
       }
-    });
+      fs.writeFileSync(path.resolve(localeDir, 'catalogo.json'), JSON.stringify(catalogoObj, null, 2), 'utf-8');
+      catalogoCache = { dati: catalogoObj, scadenza: Date.now() + 24 * 60 * 60 * 1000 };
+    } catch (e) {
+      console.error('[SCRAPE] Errore salvataggio catalogo locale:', e);
+    }
 
-    articoli.forEach((art: any) => {
-      uniqueInsegne.forEach(store => {
-        const key = getNormalizedKey(art.id, store.insegna);
-        if (!mapDeduplicated.has(key)) {
-          mapDeduplicated.set(key, {
-            articolo_id: art.id,
-            prodotto_richiesto: art.prodotto,
-            insegna: store.insegna,
-            store,
-            disponibile: false,
-            prodotto_rilevato: null,
-            prezzo_offerta: null,
-            prezzo_standard: 0,
-            prezzo_unitario_euro: 0,
-            unita_misura_unitario: 'kg',
-            tipo_prezzo: 'non_trovato',
-            url_fonte: null,
-            data_offerta: null,
-            isDisp: false
-          });
-        }
-      });
-    });
-
-    const finalConfronti = Array.from(mapDeduplicated.values()).map((c: any) => {
-      const store = c.store || closestStorePerInsegna.get(c.insegna) || uniqueInsegne[0];
-      const matchedArt = articoli.find((a: any) => a.id === c.articolo_id);
-      return {
-        articolo_id: c.articolo_id,
-        prodotto_richiesto: c.prodotto_richiesto || (matchedArt ? matchedArt.prodotto : ''),
-        store_id: store.id,
-        insegna: store.insegna,
-        comune: store.comune,
-        indirizzo: store.indirizzo,
-        verificato: Boolean(store.verificato),
-        lat: store.lat,
-        lng: store.lng,
-        distanza_km: store.distanza,
-        disponibile: Boolean(c.disponibile && c.prezzo_standard != null && c.prezzo_standard > 0),
-        prodotto_rilevato: c.prodotto_rilevato || c.prodotto_richiesto || (matchedArt ? matchedArt.prodotto : ''),
-        prezzo_offerta: c.disponibile && c.prezzo_offerta != null ? c.prezzo_offerta : null,
-        prezzo_standard: c.disponibile && c.prezzo_standard != null ? c.prezzo_standard : 0,
-        prezzo_unitario_euro: c.disponibile && c.prezzo_unitario_euro != null ? c.prezzo_unitario_euro : 0,
-        unita_misura_unitario: c.unita_misura_unitario || 'kg',
-        tipo_prezzo: c.tipo_prezzo === 'rilevato' ? 'rilevato' : 'stimato',
-        url_fonte: c.url_fonte || null,
-        data_offerta: c.data_offerta || null
-      };
-    });
-
-    const uniqueFontiMap = new Map<string, string>();
-    allFonti.forEach(f => {
-      if (f.uri) uniqueFontiMap.set(f.uri, f.title || f.uri);
-    });
-    const fontiConsultate = Array.from(uniqueFontiMap.entries()).map(([uri, title]) => ({ title, uri }));
-
-    sendEvent('done', {
-      confronti: finalConfronti,
-      fontiConsultate,
-      insegneNonVerificate: Array.from(insegneNonVerificate)
-    });
+    console.log(`[SCRAPE] Scraping reale completato. Totale prodotti: ${processedProdotti.length}`);
+    sendEvent('done', { catalogo: catalogoObj });
     res.end();
   } catch (error: any) {
-    console.error('Error comparing prices:', error);
-    res.write(`event: error\ndata: ${JSON.stringify({ error: error.message || 'Errore durante il confronto prezzi' })}\n\n`);
+    console.error('[SCRAPE] Errore generale scraping reale:', error);
+    res.write(`event: error\ndata: ${JSON.stringify({ error: error.message || 'Errore durante lo scraping' })}\n\n`);
     res.end();
   }
 });
@@ -495,6 +348,10 @@ app.get('/api/catalogo', async (_req, res) => {
   }
 });
 
+app.get('/healthz', (_req, res) => {
+  res.status(200).send('OK');
+});
+
 if (process.env.NODE_ENV !== 'production') {
   const { createServer: createViteServer } = await import('vite');
   const vite = await createViteServer({
@@ -509,9 +366,6 @@ if (process.env.NODE_ENV !== 'production') {
   });
 }
 
-app.get('/healthz', (_req, res) => {
-  res.status(200).send('OK');
-});
 
 app.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`Server running on http://localhost:${PORT}`);

@@ -1,28 +1,35 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# SpesaSmart
 
-# Run and deploy your AI Studio app
+Confronta i prezzi di supermercati, ipermercati, discount e negozi casa e cura della persona
+vicini a te, e calcola il giro spesa più conveniente contando anche i km. Gratis, senza chiavi a pagamento.
 
-This contains everything you need to run your app locally.
+## Come funziona
 
-View your app in AI Studio: https://ai.studio/apps/8b9917d0-2609-403b-817c-35b8c097edbe
+- **Posizione**: GPS del telefono. I negozi vicini arrivano da OpenStreetMap (servizio gratuito).
+  Senza GPS si usa l'elenco della zona 21040 (Gornate Olona).
+- **Prezzi**: `data/catalogo.json`, aggiornato dal raccoglitore (`raccoglitore/`) lunedì,
+  mercoledì e venerdì con GitHub Actions. I prezzi si possono anche inserire a mano.
+- **Giro spesa**: sceglie fino a 4 negozi, l'ordine di visita e cosa comprare in ciascuno,
+  minimizzando spesa + km × costo al km. Il percorso si apre in Google Maps.
+- **Foto della lista** (facoltativa): con una chiave Gemini del piano gratuito e il server avviato.
+  Sulla versione pubblicata su GitHub Pages la lista si scrive a mano.
 
-## Run Locally
+## Pubblicazione gratuita su GitHub Pages
 
-**Prerequisites:**  Node.js
+1. *Settings → Pages → Build and deployment → Source*: scegli **GitHub Actions**.
+2. A ogni modifica su `main` il workflow **Pubblica app su GitHub Pages** ricostruisce l'app.
+3. L'indirizzo è `https://gmag-maker.github.io/spesasmart-21040/`. Sul telefono aprilo e
+   scegli *Aggiungi a schermata Home* per installarla.
 
+## Sul PC
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+```
+npm install
+npm run dev
+```
 
-## Prezzi dai siti dei supermercati (senza API)
+Per la lettura della foto copia `.env.example` in `.env` e metti la tua `GEMINI_API_KEY`.
 
-- `raccoglitore/` — fase 1: raccoglie prezzi e offerte dai siti delle 12 insegne e scrive `data/catalogo.json`.
-  Istruzioni in `raccoglitore/LEGGIMI.md`.
-- `.github/workflows/raccolta-prezzi.yml` — esegue la raccolta lunedì, mercoledì e venerdì.
-- `src/catalogo.ts` — fase 2: l'app carica il catalogo e abbina i prodotti della lista
-  (il prezzo inserito a mano prevale se è più recente).
+## Raccoglitore prezzi
+
+Istruzioni in `raccoglitore/LEGGIMI.md`.
