@@ -1,0 +1,4 @@
+[
+ {"insegna":"Test A","home":"http://127.0.0.1:8765/index.html","ricerca":"campo","offerte":[],"scopriOfferte":true,"attivo":true},
+ {"insegna":"Test B","home":"http://127.0.0.1:8765/b-home.html","ricerca":false,"offerte":[],"scopriOfferte":false,"attivo":true}
+]
