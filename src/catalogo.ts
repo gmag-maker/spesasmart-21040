@@ -1,0 +1,235 @@
+// Fase 2: lettura del catalogo prezzi raccolto e abbinamento con la lista della spesa.
+// Nessuna AI: normalizzazione dei nomi, sinonimi, somiglianza tra parole e confronto dei formati.
+
+export interface ProdottoCatalogo {
+  insegna: string;
+  nome: string;
+  marca: string | null;
+  formato: string | null;
+  prezzo: number;
+  prezzoPieno: number | null;
+  inOfferta: boolean;
+  prezzoUnitario: number | null;
+  unitaPrezzoUnitario: string | null;
+  validoFino: string | null;
+  url: string | null;
+  fonte: string;
+  query: string | null;
+  rilevatoIl: string;
+}
+
+export interface Catalogo {
+  versione: number;
+  generatoIl: string;
+  zona?: string;
+  insegne: Record<string, { stato: string; prodotti: number; offerte: number; aggiornatoIl: string | null; errori?: string[] }>;
+  prodotti: ProdottoCatalogo[];
+}
+
+export interface ArticoloRichiesto {
+  id: string;
+  prodotto: string;
+  brand_preferito?: string | null;
+  formato?: string | null;
+}
+
+export interface Abbinamento {
+  prodotto: ProdottoCatalogo;
+  punteggio: number;
+  prezzoConfezione: number;      // prezzo per una confezione del formato richiesto
+  prezzoPienoConfezione: number | null;
+  riproporzionato: boolean;      // formato diverso: prezzo ricalcolato dal prezzo al kg/l
+  marcaDiversa: boolean;
+}
+
+export const CHIAVE_URL_CATALOGO = 'spesasmart_catalogo_url';
+const CHIAVE_CACHE = 'spesasmart_catalogo_cache';
+
+// ---------- normalizzazione ----------
+
+const SINONIMI: Array<[RegExp, string]> = [
+  [/\bparmig\w*/g, 'parmigiano'],
+  [/\bpomod\w*/g, 'pomodoro'],
+  [/\bmozz\w*/g, 'mozzarella'],
+  [/\bprosc\w*/g, 'prosciutto'],
+  [/\bevo\b|\bextra vergine\b|\bextravergine\b/g, 'extravergine'],
+  [/\bolio extravergine\b/g, 'olio extravergine oliva'],
+  [/\bp\.?\s?s\.?\b|\bparz\w* screm\w*/g, 'parzialmente scremato'],
+  [/\bcarta igien\w*/g, 'carta igienica'],
+  [/\bacqua nat\w*/g, 'acqua naturale'],
+  [/\bcaffe\b/g, 'caffe'],
+  [/\bbisc\b/g, 'biscotti'],
+  [/\bspagh\w*/g, 'spaghetti']
+];
+
+const STOP = new Set(['di', 'da', 'del', 'della', 'dei', 'delle', 'al', 'alla', 'con', 'in', 'e', 'per', 'il', 'la', 'lo', 'le', 'gli', 'un', 'una', 'x', 'g', 'kg', 'ml', 'l', 'pz', 'gr', 'cl', 'conf', 'confezione', 'fresco', 'fresca', 'classico', 'classica']);
+
+export function normalizza(s: string | null | undefined): string {
+  let t = String(s || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[’']/g, ' ')
+    .replace(/[^a-z0-9. ]+/g, ' ');
+  for (const [re, sost] of SINONIMI) t = t.replace(re, sost);
+  return t.replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function tokens(s: string | null | undefined): string[] {
+  return normalizza(s).split(' ').filter(t => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t));
+}
+
+function tokenCorrisponde(t: string, lista: string[]): boolean {
+  const radice = t.slice(0, Math.min(5, t.length));
+  return lista.some(x => x === t || (radice.length >= 4 && x.startsWith(radice)) || (x.length >= 4 && t.startsWith(x.slice(0, 5))));
+}
+
+// parole di categoria spesso assenti nel nome del prodotto ("pasta spaghetti" -> "Spaghetti n.5")
+const GENERICI = new Set(['pasta', 'carne', 'frutta', 'verdura', 'formaggio', 'salume', 'bevanda', 'bibita', 'prodotto', 'confezione']);
+
+export function somiglianza(richiesta: string, nome: string): number {
+  let q = tokens(richiesta);
+  const n0 = tokens(nome);
+  if (q.length > 1 && GENERICI.has(q[0]) && !tokenCorrisponde(q[0], n0)) q = q.slice(1);
+  const n = tokens(nome);
+  if (q.length === 0 || n.length === 0) return 0;
+  let hit = 0;
+  for (const t of q) if (tokenCorrisponde(t, n)) hit++;
+  // la prima parola (es. "latte", "pasta") conta di più
+  const primaOk = tokenCorrisponde(q[0], n);
+  return (hit / q.length) * (primaOk ? 1 : 0.6);
+}
+
+// ---------- formati ----------
+
+const UNITA: Record<string, [number, 'g' | 'ml' | 'pz']> = {
+  kg: [1000, 'g'], g: [1, 'g'], gr: [1, 'g'], hg: [100, 'g'],
+  l: [1000, 'ml'], lt: [1000, 'ml'], litri: [1000, 'ml'], litro: [1000, 'ml'], ml: [1, 'ml'], cl: [10, 'ml'],
+  pz: [1, 'pz'], pezzi: [1, 'pz'], rotoli: [1, 'pz'], uova: [1, 'pz'], capsule: [1, 'pz'], lavaggi: [1, 'pz']
+};
+
+export function parseFormato(testo: string | null | undefined): { base: number; dim: 'g' | 'ml' | 'pz' } | null {
+  if (!testo) return null;
+  const s = String(testo).toLowerCase().replace(/,/g, '.');
+  const re = /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|gr|g|hg|litri|litro|lt|l|ml|cl|pz|pezzi|rotoli|uova|capsule|lavaggi)\b/g;
+  let m: RegExpExecArray | null;
+  let best: { base: number; dim: 'g' | 'ml' | 'pz' } | null = null;
+  while ((m = re.exec(s))) {
+    const mult = m[1] ? parseInt(m[1], 10) : 1;
+    const [fattore, dim] = UNITA[m[3]];
+    const base = mult * parseFloat(m[2]) * fattore;
+    if (base > 0) best = { base, dim };
+  }
+  return best;
+}
+
+// ---------- abbinamento ----------
+
+export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalogo: Catalogo | null, ora = Date.now()): Abbinamento | null {
+  if (!catalogo) return null;
+  const candidati = catalogo.prodotti.filter(p => p.insegna === insegna && p.prezzo > 0 &&
+    (!p.validoFino || new Date(p.validoFino).getTime() > ora));
+  if (candidati.length === 0) return null;
+
+  const fRich = parseFormato(art.formato);
+  const marcaTok = tokens(art.brand_preferito);
+  const risultati: Abbinamento[] = [];
+
+  for (const p of candidati) {
+    const testo = `${p.nome} ${p.marca || ''}`;
+    let punteggio = somiglianza(art.prodotto, testo);
+    if (punteggio < 0.6) continue;
+
+    let marcaDiversa = false;
+    if (marcaTok.length) {
+      const tp = tokens(testo);
+      if (marcaTok.every(t => tokenCorrisponde(t, tp))) punteggio += 0.3;
+      else marcaDiversa = true;
+    }
+
+    let prezzoConfezione = p.prezzo;
+    let prezzoPienoConfezione = p.prezzoPieno;
+    let riproporzionato = false;
+    const fProd = parseFormato(p.formato) || parseFormato(p.nome);
+    if (fRich && fProd) {
+      if (fRich.dim !== fProd.dim) {
+        punteggio -= 0.25;
+      } else {
+        const rapporto = fRich.base / fProd.base;
+        if (rapporto < 0.8 || rapporto > 1.25) {
+          prezzoConfezione = Math.round(p.prezzo * rapporto * 100) / 100;
+          prezzoPienoConfezione = p.prezzoPieno ? Math.round(p.prezzoPieno * rapporto * 100) / 100 : null;
+          riproporzionato = true;
+          punteggio -= 0.1;
+        } else {
+          punteggio += 0.1;
+        }
+      }
+    }
+    risultati.push({ prodotto: p, punteggio, prezzoConfezione, prezzoPienoConfezione, riproporzionato, marcaDiversa });
+  }
+  if (risultati.length === 0) return null;
+
+  // prima chi rispetta la marca, poi il punteggio, a parità il prezzo più basso
+  risultati.sort((a, b) => {
+    if (a.marcaDiversa !== b.marcaDiversa) return a.marcaDiversa ? 1 : -1;
+    if (Math.abs(a.punteggio - b.punteggio) > 0.05) return b.punteggio - a.punteggio;
+    return a.prezzoConfezione - b.prezzoConfezione;
+  });
+  return risultati[0];
+}
+
+// ---------- caricamento ----------
+
+export function urlCatalogoSalvato(): string {
+  try { return localStorage.getItem(CHIAVE_URL_CATALOGO) || ''; } catch { return ''; }
+}
+
+export function salvaUrlCatalogo(url: string) {
+  try {
+    if (url) localStorage.setItem(CHIAVE_URL_CATALOGO, url);
+    else localStorage.removeItem(CHIAVE_URL_CATALOGO);
+  } catch { /* ignora */ }
+}
+
+export function catalogoInCache(): Catalogo | null {
+  try {
+    const s = localStorage.getItem(CHIAVE_CACHE);
+    return s ? JSON.parse(s) : null;
+  } catch { return null; }
+}
+
+function valido(d: any): d is Catalogo {
+  return d && Array.isArray(d.prodotti) && typeof d.generatoIl === 'string';
+}
+
+// Ordine: indirizzo impostato nell'app -> /api/catalogo (server) -> /catalogo.json -> copia salvata sul telefono
+export async function caricaCatalogo(): Promise<{ catalogo: Catalogo | null; origine: string; errore?: string }> {
+  const tentativi: Array<[string, string]> = [];
+  const personale = urlCatalogoSalvato();
+  if (personale) tentativi.push([personale + (personale.includes('?') ? '&' : '?') + 't=' + Date.now(), 'indirizzo impostato']);
+  tentativi.push(['/api/catalogo', 'server app']);
+  tentativi.push(['/catalogo.json', 'file app']);
+
+  let ultimoErrore = '';
+  for (const [url, origine] of tentativi) {
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) { ultimoErrore = `${origine}: HTTP ${r.status}`; continue; }
+      const d = await r.json();
+      if (!valido(d)) { ultimoErrore = `${origine}: formato non valido`; continue; }
+      try { localStorage.setItem(CHIAVE_CACHE, JSON.stringify(d)); } catch { /* spazio pieno: si usa solo in memoria */ }
+      return { catalogo: d, origine };
+    } catch (e: any) {
+      ultimoErrore = `${origine}: ${e?.message || 'non raggiungibile'}`;
+    }
+  }
+  const cache = catalogoInCache();
+  if (cache) return { catalogo: cache, origine: 'copia salvata', errore: ultimoErrore };
+  return { catalogo: null, origine: '', errore: ultimoErrore };
+}
+
+// Testo per raccoglitore/prodotti.txt a partire dalla lista attuale
+export function listaPerRaccoglitore(articoli: ArticoloRichiesto[]): string {
+  const righe = articoli.map(a => normalizza(`${a.prodotto} ${a.brand_preferito || ''}`)).filter(Boolean);
+  return Array.from(new Set(righe)).join('\n');
+}
