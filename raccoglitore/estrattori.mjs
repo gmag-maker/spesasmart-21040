@@ -94,6 +94,8 @@ export function parseValidita(testo, oggi = new Date()) {
   const dt = new Date(Date.UTC(y, mo, d, 21, 59, 0));
   if (!m[3] && dt.getTime() < oggi.getTime() - 60 * 86400000) dt.setUTCFullYear(y + 1);
   if (isNaN(dt.getTime()) || mo > 11 || d > 31) return null;
+  // un'offerta non dura più di 60 giorni: date più lontane sono letture sbagliate
+  if (dt.getTime() > oggi.getTime() + 60 * 86400000) return null;
   return dt.toISOString();
 }
 
@@ -150,6 +152,22 @@ function primo(obj, chiavi) {
 }
 
 export function daJson(data, limite = 3000) {
+  const out = daJsonGrezzo(data, limite);
+  // prezzi in centesimi (es. 399 = 3,99 €): tutti interi e mediana alta
+  const prezzi = out.map(p => p.prezzo).filter(Boolean);
+  if (prezzi.length >= 3 && prezzi.every(v => Number.isInteger(v))) {
+    const ord = [...prezzi].sort((a, b) => a - b);
+    if (ord[Math.floor(ord.length / 2)] >= 50) {
+      for (const p of out) {
+        p.prezzo = round2(p.prezzo / 100);
+        if (p.prezzoPieno) p.prezzoPieno = round2(p.prezzoPieno / 100);
+      }
+    }
+  }
+  return out;
+}
+
+function daJsonGrezzo(data, limite) {
   const out = [];
   const visti = new Set();
   const stack = [data];
@@ -210,12 +228,28 @@ export function jsonIncorporati(html) {
 }
 
 // Pulisce, completa e deduplica i prodotti trovati
+export function pulisciNome(nome) {
+  let n = String(nome || '').replace(/\s+/g, ' ').trim()
+    .replace(/^(immagine|image|foto)\s*/i, '');
+  // "Mutti Mutti Passata" -> "Mutti Passata"
+  const parole = n.split(' ');
+  for (let k = Math.floor(parole.length / 2); k >= 1; k--) {
+    if (parole.slice(0, k).join(' ').toLowerCase() === parole.slice(k, 2 * k).join(' ').toLowerCase()) {
+      n = parole.slice(k).join(' ');
+      break;
+    }
+  }
+  return n;
+}
+
 export function completa(prodotti, { insegna, rilevatoIl, base, query, validitaPagina }) {
   const mappa = new Map();
   for (const p of prodotti) {
     if (!p || !p.nome || !p.prezzo) continue;
-    const nome = p.nome.replace(/\s+/g, ' ').trim();
-    if (nome.length < 3 || /^(aggiungi|scopri|vedi|acquista|carrello)/i.test(nome)) continue;
+    const nome = pulisciNome(p.nome);
+    if (nome.length < 3 || /^(aggiungi|scopri|vedi|acquista|carrello|super prezzo|offerta|promo)/i.test(nome)) continue;
+    if (p.prezzo > 300) continue;
+    if (p.validoFino && new Date(p.validoFino).getTime() > Date.now() + 60 * 86400000) p.validoFino = null;
     const formato = p.origine === 'dom'
       ? (parseFormato(nome) || parseFormato(p.formato))
       : (parseFormato(p.formato) || parseFormato(nome));

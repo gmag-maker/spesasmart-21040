@@ -49,11 +49,13 @@ function leggiProdotti() {
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 const pausaGentile = () => pausa(PAUSA_MIN + Math.random() * PAUSA_MIN * 0.6);
+const sito = u => { try { return new URL(u).hostname.split('.').slice(-2).join('.'); } catch { return ''; } };
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
+// Banner cookie: si sceglie sempre l'opzione con meno tracciamento (rifiuta / solo necessari)
 async function accettaCookie(page) {
-  const testi = ['Accetta tutti', 'Accetta tutto', 'Accetta', 'Accetto', 'Consenti tutti', 'Ok, ho capito', 'Accept all', 'Accept'];
-  for (const sel of ['#onetrust-accept-btn-handler', '#CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll', 'button[id*="accept" i]', '[data-testid*="accept" i]']) {
+  const testi = ['Rifiuta tutto', 'Rifiuta tutti', 'Rifiuta', 'Continua senza accettare', 'Solo cookies necessari', 'Solo cookie necessari', 'Solo necessari', 'Accetta solo necessari', 'Reject all', 'Ok, ho capito'];
+  for (const sel of ['#onetrust-reject-all-handler', '#CybotCookiebotDialogBodyButtonDecline', 'button[id*="reject" i]', 'button[id*="decline" i]', '[data-testid*="reject" i]', '#uc-deny-all-button']) {
     try { const b = page.locator(sel).first(); if (await b.isVisible({ timeout: 500 })) { await b.click({ timeout: 2000 }); return true; } } catch { }
   }
   for (const t of testi) {
@@ -119,12 +121,22 @@ class Sessione {
 
   permesso(url) {
     try {
-      if (new URL(url).origin !== new URL(this.cfg.home).origin) return true;
+      if (new URL(url).origin !== new URL(this.cfg.home).origin) return consentito(this.regoleAltre?.[new URL(url).origin] || [], url);
       return consentito(this.regole, url);
     } catch { return false; }
   }
 
   async visita(url, etichetta, query = null) {
+    try {
+      const o = new URL(url).origin;
+      if (o !== new URL(this.cfg.home).origin) {
+        this.regoleAltre = this.regoleAltre || {};
+        if (!this.regoleAltre[o]) this.regoleAltre[o] = await regolePer(o, async u => {
+          const r = await this.context.request.get(u, { timeout: 15000 });
+          return r.ok() ? r.text() : '';
+        });
+      }
+    } catch { }
     if (!this.permesso(url)) {
       this.rapporto.avvisi.push(`robots.txt non consente ${url}: saltato`);
       return [];
@@ -133,12 +145,16 @@ class Sessione {
     this.visite++;
     this.reteJson = [];
     const page = this.page;
+    let stato = null;
     try {
-      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
+      const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      stato = resp ? resp.status() : null;
     } catch (e) {
       this.rapporto.errori.push(`${etichetta}: apertura fallita (${e.message.split('\n')[0]})`);
+      this.rapporto.log.push({ url, stato: 'timeout', titolo: '', prodotti: 0 });
       return [];
     }
+    this.statoUltimo = stato;
     try { await page.waitForLoadState('networkidle', { timeout: 10000 }); } catch { }
     if (await accettaCookie(page)) await pausa(800);
     await inserisciCap(page, this.cfg.cap);
@@ -175,13 +191,23 @@ class Sessione {
     }
 
     const validitaPagina = parseValidita(testoPagina);
-    return completa(trovati, {
+    let titolo = '';
+    try { titolo = (await page.title()).slice(0, 80); } catch { }
+    const bloccato = /access denied|just a moment|attention required|captcha|forbidden|robot|unusual traffic/i.test(titolo + ' ' + testoPagina.slice(0, 400));
+    const risultato = completa(trovati, {
       insegna: this.cfg.insegna,
       rilevatoIl: new Date().toISOString(),
       base: page.url(),
       query,
       validitaPagina
     });
+    this.rapporto.log.push({
+      url: page.url().split('?')[0] + (page.url().includes('?') ? '?…' : ''),
+      stato: this.statoUltimo, titolo, prodotti: risultato.length, testo: testoPagina.length,
+      bloccato
+    });
+    if (bloccato) this.rapporto.avvisi.push(`pagina bloccata dal sito (protezione anti-bot): ${page.url().split('?')[0]}`);
+    return risultato;
   }
 
   async cercaConCampo(q) {
@@ -250,7 +276,7 @@ class Sessione {
     } catch { }
     const visti = new Set();
     return links
-      .filter(l => { try { return new URL(l.href).origin === origin; } catch { return false; } })
+      .filter(l => sito(l.href) === sito(origin))
       .map(l => l.href.split('#')[0])
       .filter(h => !/\.(pdf|jpg|png)$/i.test(h) && !visti.has(h) && visti.add(h))
       .slice(0, MAX_LINK_OFFERTE);
@@ -258,7 +284,7 @@ class Sessione {
 }
 
 async function raccogliInsegna(browser, cfg, prodottiLista) {
-  const rapporto = { insegna: cfg.insegna, errori: [], avvisi: [], pagine: 0, prodotti: 0, offerte: 0, ricerche: 0 };
+  const rapporto = { insegna: cfg.insegna, errori: [], avvisi: [], log: [], pagine: 0, prodotti: 0, offerte: 0, ricerche: 0 };
   const s = new Sessione(browser, cfg, rapporto);
   const tutti = [];
   const inizio = Date.now();
@@ -332,12 +358,14 @@ function scriviRapporto(file, catalogo, rapporti) {
   }
   righe.push('', `Totale prodotti nel catalogo: ${catalogo.prodotti.length}`, '');
   for (const r of rapporti) {
-    if (r.errori.length || r.avvisi.length) {
-      righe.push(`## ${r.insegna}`);
-      r.errori.forEach(e => righe.push(`- ERRORE: ${e}`));
-      r.avvisi.slice(0, 10).forEach(a => righe.push(`- avviso: ${a}`));
-      righe.push('');
+    righe.push(`## ${r.insegna}`);
+    r.errori.forEach(e => righe.push(`- ERRORE: ${e}`));
+    r.avvisi.slice(0, 10).forEach(a => righe.push(`- avviso: ${a}`));
+    righe.push('', '| Pagina | HTTP | Titolo | Testo (car.) | Prodotti |', '|---|---|---|---|---|');
+    for (const l of r.log.slice(0, 25)) {
+      righe.push(`| ${l.url} | ${l.stato ?? ''} | ${(l.titolo || '').replace(/\|/g, '/')}${l.bloccato ? ' ⚠️ bloccata' : ''} | ${l.testo ?? ''} | ${l.prodotti} |`);
     }
+    righe.push('');
   }
   fs.writeFileSync(file, righe.join('\n'));
 }

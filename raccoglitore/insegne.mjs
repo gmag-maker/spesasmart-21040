@@ -62,8 +62,8 @@ export const INSEGNE = [
     ricerca: false,
     offerte: [],
     scopriOfferte: true,
-    attivo: true,
-    note: 'Solo offerte.'
+    attivo: false,
+    note: 'Volantino solo come immagini sfogliabili (verificato il 12/12/2026): prezzi da inserire a mano.'
   },
   {
     insegna: 'MD',
@@ -97,12 +97,13 @@ export const INSEGNE = [
   {
     insegna: 'Iper La grande i',
     home: 'https://www.iper.it/',
-    ricerca: 'campo',
+    ricerca: 'url',
+    urlRicerca: 'https://iperdrive.iper.it/search?q={q}',
     offerte: [],
     scopriOfferte: true,
     cap: '21054',
     attivo: true,
-    note: 'Spesa online IperDrive.'
+    note: 'IperDrive mostra i prezzi solo dopo la scelta del punto vendita: resa probabilmente bassa.'
   },
   {
     insegna: 'Eurospin',
@@ -117,7 +118,7 @@ export const INSEGNE = [
     insegna: 'Aldi',
     home: 'https://www.aldi.it/',
     ricerca: 'campo',
-    offerte: [],
+    offerte: ['https://www.aldi.it/offerte-settimanali/offerte-di-questa-settimana', 'https://www.aldi.it/prodotti/prezzi-bloccati-fino-a-fine-anno/k/1588161439265069'],
     scopriOfferte: true,
     attivo: true,
     note: 'Offerte settimanali e parte dell\'assortimento.'
@@ -126,7 +127,7 @@ export const INSEGNE = [
     insegna: 'Bennet',
     home: 'https://www.bennet.com/',
     ricerca: 'campo',
-    offerte: [],
+    offerte: ['https://www.bennet.com/promotions'],
     scopriOfferte: true,
     cap: '21049',
     attivo: true,
