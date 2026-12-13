@@ -70,4 +70,12 @@ jobs:
           git config user.email "spesasmart-bot@users.noreply.github.com"
           git add data/catalogo.json data/rapporto.md
           git diff --cached --quiet || git commit -m "Catalogo prezzi $(date -u +%Y-%m-%d)"
-          git push
+          # durante la raccolta (fino a 90 minuti) qualcuno può aver modificato main:
+          # si riallinea prima di pubblicare, con qualche tentativo
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && exit 0
+            echo "Push non riuscito, nuovo tentativo ($i)…"
+            sleep 10
+          done
+          echo "::error::Impossibile pubblicare il catalogo prezzi"
+          exit 1

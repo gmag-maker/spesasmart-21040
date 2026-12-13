@@ -28,6 +28,8 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx vite build --base=/${{ github.event.repository.name }}/
+      # copia di riserva del catalogo, usata dall'app se raw.githubusercontent.com non risponde
+      - run: cp data/catalogo.json dist/catalogo.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

@@ -196,7 +196,7 @@ export function salvaUrlCatalogo(url: string) {
 export function catalogoInCache(): Catalogo | null {
   try {
     const s = localStorage.getItem(CHIAVE_CACHE);
-    return s ? JSON.parse(s) : null;
+    return s ? ripulisci(JSON.parse(s)) : null;
   } catch { return null; }
 }
 
@@ -204,13 +204,24 @@ function valido(d: any): d is Catalogo {
   return d && Array.isArray(d.prodotti) && typeof d.generatoIl === 'string';
 }
 
+// Sconto oltre il 60%: quasi sempre uno dei due prezzi è unitario (al pezzo o al kg), non della confezione.
+export function scontoImplausibile(p: { prezzo: number; prezzoPieno: number | null }): boolean {
+  return !!p.prezzoPieno && p.prezzoPieno > 0 && p.prezzo / p.prezzoPieno < 0.4;
+}
+
+function ripulisci(d: Catalogo): Catalogo {
+  return { ...d, prodotti: d.prodotti.filter(p => !scontoImplausibile(p)) };
+}
+
 // Ordine: indirizzo impostato nell'app -> /api/catalogo (server) -> /catalogo.json -> copia salvata sul telefono
 export async function caricaCatalogo(): Promise<{ catalogo: Catalogo | null; origine: string; errore?: string }> {
   const tentativi: Array<[string, string]> = [];
   const personale = urlCatalogoSalvato() || URL_CATALOGO_PREDEFINITO;
   if (personale) tentativi.push([personale + (personale.includes('?') ? '&' : '?') + 't=' + Date.now(), 'indirizzo impostato']);
-  tentativi.push(['/api/catalogo', 'server app']);
-  tentativi.push(['/catalogo.json', 'file app']);
+  // percorsi relativi alla base dell'app (su GitHub Pages è /spesasmart-21040/, non la radice del dominio)
+  const base = import.meta.env.BASE_URL || '/';
+  tentativi.push([base + 'api/catalogo', 'server app']);
+  tentativi.push([base + 'catalogo.json?t=' + Date.now(), 'file app']);
 
   let ultimoErrore = '';
   for (const [url, origine] of tentativi) {
@@ -220,7 +231,7 @@ export async function caricaCatalogo(): Promise<{ catalogo: Catalogo | null; ori
       const d = await r.json();
       if (!valido(d)) { ultimoErrore = `${origine}: formato non valido`; continue; }
       try { localStorage.setItem(CHIAVE_CACHE, JSON.stringify(d)); } catch { /* spazio pieno: si usa solo in memoria */ }
-      return { catalogo: d, origine };
+      return { catalogo: ripulisci(d), origine };
     } catch (e: any) {
       ultimoErrore = `${origine}: ${e?.message || 'non raggiungibile'}`;
     }

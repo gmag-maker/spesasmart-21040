@@ -318,93 +318,33 @@ export default function App() {
   const [urlCatalogo, setUrlCatalogo] = useState<string>(() => urlCatalogoSalvato());
   const [offertaSearch, setOffertaSearch] = useState('');
   const [offertaFilterInsegna, setOffertaFilterInsegna] = useState('Tutte');
-  const [scrapeProgress, setScrapeProgress] = useState<{ current: number; total: number; storeName: string } | null>(null);
+  const [esitoAggiornamento, setEsitoAggiornamento] = useState<string>('');
 
+  // Ricarica il catalogo pubblicato dal raccoglitore (GitHub Actions: lunedì, mercoledì, venerdì).
+  // I prezzi NON si raccolgono dal telefono: si scarica l'ultima raccolta disponibile.
   const aggiornaCatalogo = async () => {
     setLoadingCatalogo(true);
     setCatalogoErrore('');
-    setScrapeProgress({ current: 0, total: SUPERMARKETS_LIST.length, storeName: 'Avvio aggiornamento...' });
-    console.log('[SCRAPE] Avvio richiesta POST /api/scrape');
-
+    setEsitoAggiornamento('');
+    const prima = catalogo?.generatoIl || '';
     try {
-      const response = await fetch('/api/scrape', { method: 'POST' });
-      if (!response.ok) {
-        throw new Error(`Errore server HTTP ${response.status}`);
-      }
-      const reader = response.body?.getReader();
-      const decoder = new TextDecoder();
-      if (!reader) throw new Error('Stream non disponibile');
-
-      let buffer = '';
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const blocks = buffer.split('\n\n');
-        buffer = blocks.pop() || '';
-
-        for (const block of blocks) {
-          const eventLine = block.split('\n').find(l => l.startsWith('event:'));
-          const dataLine = block.split('\n').find(l => l.startsWith('data:'));
-          if (eventLine && dataLine) {
-            const eventType = eventLine.replace('event:', '').trim();
-            const eventData = JSON.parse(dataLine.replace('data:', '').trim());
-
-            if (eventType === 'progress') {
-              setScrapeProgress({ current: eventData.index, total: eventData.total, storeName: eventData.insegna });
-              setCatalogo(prev => {
-                const insegne = prev ? { ...prev.insegne } : {};
-                insegne[eventData.insegna] = {
-                  stato: 'in_corso',
-                  prodotti: 0,
-                  offerte: 0,
-                  aggiornatoIl: null
-                };
-                return {
-                  versione: prev?.versione || 2,
-                  generatoIl: prev?.generatoIl || new Date().toISOString(),
-                  zona: prev?.zona || '21040 Gornate Olona / Tradate',
-                  insegne,
-                  prodotti: prev?.prodotti || []
-                };
-              });
-            } else if (eventType === 'store_result') {
-              setCatalogo(prev => {
-                if (!prev) return prev;
-                return {
-                  ...prev,
-                  insegne: {
-                    ...prev.insegne,
-                    [eventData.insegna]: {
-                      stato: eventData.stato,
-                      prodotti: eventData.prodotti || 0,
-                      offerte: eventData.offerte || 0,
-                      aggiornatoIl: new Date().toISOString(),
-                      errori: eventData.errorReason ? [eventData.errorReason] : []
-                    }
-                  }
-                };
-              });
-            } else if (eventType === 'done') {
-              if (eventData.catalogo) {
-                setCatalogo(eventData.catalogo);
-                setCatalogoOrigine('scraping in tempo reale');
-              }
-            } else if (eventType === 'error') {
-              setCatalogoErrore(eventData.error || 'Errore durante lo scraping');
-            }
-          }
-        }
-      }
-    } catch (err: any) {
-      console.error('[SCRAPE] Errore:', err);
-      // senza server (hosting statico gratuito) si legge direttamente il catalogo pubblicato
       const r = await caricaCatalogo();
-      if (r.catalogo) { setCatalogo(r.catalogo); setCatalogoOrigine(r.origine); }
-      else setCatalogoErrore(err?.message || 'Impossibile aggiornare il catalogo prezzi');
+      if (r.catalogo) {
+        setCatalogo(r.catalogo);
+        setCatalogoOrigine(r.origine);
+        const data = new Date(r.catalogo.generatoIl).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        if (r.origine === 'copia salvata') {
+          setCatalogoErrore(`Connessione non riuscita (${r.errore || 'errore sconosciuto'}): uso la copia salvata sul telefono.`);
+        } else if (r.catalogo.generatoIl === prima) {
+          setEsitoAggiornamento(`Hai già i prezzi più recenti (raccolti il ${data}). La prossima raccolta automatica è lunedì, mercoledì o venerdì mattina.`);
+        } else {
+          setEsitoAggiornamento(`Prezzi aggiornati: raccolta del ${data}.`);
+        }
+      } else {
+        setCatalogoErrore(r.errore || 'Impossibile scaricare il catalogo prezzi');
+      }
     } finally {
       setLoadingCatalogo(false);
-      setScrapeProgress(null);
     }
   };
 
@@ -1040,21 +980,12 @@ export default function App() {
               className="w-full bg-primario hover:bg-primario-scuro disabled:opacity-70 text-white font-bold py-4 px-6 rounded-2xl transition flex items-center justify-center gap-2 text-sm min-h-[52px]"
             >
               <RefreshCw className={`w-5 h-5 text-amber-300 ${loadingCatalogo ? 'animate-spin' : ''}`} />
-              {loadingCatalogo ? 'Aggiornamento in corso…' : `Aggiorna database prezzi (oggi ${new Date().toLocaleDateString('it-IT')})`}
+              {loadingCatalogo ? 'Scarico gli ultimi prezzi…' : 'Ricarica prezzi raccolti'}
             </button>
 
-            {loadingCatalogo && scrapeProgress && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 space-y-2">
-                <div className="flex items-center justify-between font-bold">
-                  <span>Scraping in corso ({scrapeProgress.current}/{scrapeProgress.total} insegne)</span>
-                  <span className="animate-pulse">{scrapeProgress.storeName}</span>
-                </div>
-                <div className="w-full bg-emerald-200 h-2 rounded-full overflow-hidden">
-                  <div 
-                    className="bg-primario h-full transition-all duration-300" 
-                    style={{ width: `${(scrapeProgress.current / scrapeProgress.total) * 100}%` }}
-                  />
-                </div>
+            {esitoAggiornamento && !loadingCatalogo && (
+              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 font-semibold">
+                ✅ {esitoAggiornamento}
               </div>
             )}
 
@@ -1068,7 +999,7 @@ export default function App() {
               {catalogo ? (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-emerald-50/60 p-3 rounded-xl border border-emerald-200">
                   <span>
-                    Database aggiornato il {new Date(catalogo.generatoIl).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} –{' '}
+                    Prezzi raccolti il {new Date(catalogo.generatoIl).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} –{' '}
                     <strong>{catalogo.prodotti.length}</strong> prodotti,{' '}
                     <strong>{catalogo.prodotti.filter(p => p.inOfferta && isOffertaValidaOggi(p.validoFino)).length}</strong> offerte valide,{' '}
                     <strong>{Object.values(catalogo.insegne).filter(i => i.prodotti > 0).length}</strong> insegne con prezzi
@@ -1082,18 +1013,18 @@ export default function App() {
                 </div>
               ) : (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 font-medium">
-                  ⚠️ Database prezzi non ancora aggiornato. Clicca su "Aggiorna database prezzi" per caricare le offerte odierne.
+                  ⚠️ Prezzi non ancora scaricati. Tocca "Ricarica prezzi raccolti" per scaricare l'ultima raccolta.
                 </div>
               )}
 
               {catalogo && (() => {
-                const catDate = new Date(catalogo.generatoIl).toDateString();
-                const todayDate = new Date().toDateString();
-                if (catDate !== todayDate) {
+                // la raccolta automatica gira lunedì, mercoledì e venerdì: si avvisa solo oltre 3 giorni
+                const giorni = (Date.now() - new Date(catalogo.generatoIl).getTime()) / 86400000;
+                if (giorni > 3) {
                   return (
                     <div className="p-3 bg-amber-100 border border-amber-300 rounded-xl text-amber-950 font-bold text-xs flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                      Prezzi non aggiornati a oggi: aggiorna prima di confrontare.
+                      Prezzi raccolti {Math.floor(giorni)} giorni fa: la raccolta automatica potrebbe non essere andata a buon fine. Tocca "Ricarica prezzi raccolti"; se il problema resta, controlla la scheda Actions su GitHub.
                     </div>
                   );
                 }
@@ -1105,23 +1036,24 @@ export default function App() {
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
                 <div className="font-bold text-slate-800 flex items-center justify-between">
                   <span>Stato per insegna ({SUPERMARKETS_LIST.length} vicine):</span>
-                  {loadingCatalogo && scrapeProgress && (
-                    <span className="text-emerald-700 font-mono font-bold">{scrapeProgress.current}/{scrapeProgress.total}</span>
-                  )}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {SUPERMARKETS_LIST.map(st => {
                     const info = catalogo?.insegne?.[st.insegna];
                     const stato = info?.stato;
-                    const isCorso = stato === 'in_corso' || (loadingCatalogo && (!info || info.stato === 'in_corso'));
-                    const hasProd = info && info.prodotti > 0 && stato === 'success';
-                    const motivoErrore = info?.errori?.[0] || 'nessun prezzo trovato';
+                    const isCorso = loadingCatalogo;
+                    // stati del raccoglitore: ok, precedente (dati di una raccolta precedente), vuoto, errore, scaduto
+                    const hasProd = !!info && info.prodotti > 0;
+                    const dataAgg = info?.aggiornatoIl ? new Date(info.aggiornatoIl).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
+                    const motivoErrore = !info ? 'non raccolta: prezzi a mano'
+                      : stato === 'scaduto' ? 'prezzi scaduti'
+                      : info.errori?.[0] || 'nessun prezzo: inserisci a mano';
 
                     return (
                       <div key={st.id} className="p-2 bg-white border border-slate-200 rounded-lg flex items-center justify-between gap-1">
                         <span className="font-semibold text-slate-800 truncate">{st.insegna}</span>
                         <span className={`text-xs font-bold truncate ${isCorso ? 'text-amber-600 animate-pulse' : hasProd ? 'text-emerald-700' : 'text-red-600'}`}>
-                          {isCorso ? 'in corso…' : hasProd ? `✓ ${info.prodotti} prod. e ${info.offerte} off.` : `✗ ${motivoErrore}`}
+                          {isCorso ? 'in corso…' : hasProd ? `✓ ${info!.prodotti} prod., ${info!.offerte} off.${dataAgg ? ` (${dataAgg})` : ''}` : `✗ ${motivoErrore}`}
                         </span>
                       </div>
                     );
@@ -1716,6 +1648,7 @@ export default function App() {
                                               type="text"
                                               inputMode="decimal"
                                               placeholder="0.00"
+                                              key={`${priceKey}_${entry?.timestamp ?? 0}`}
                                               defaultValue={entry ? entry.prezzo.toString().replace('.', ',') : ''}
                                               onBlur={e => {
                                                 const val = e.target.value.trim();
@@ -1741,6 +1674,7 @@ export default function App() {
                                           <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
                                             <input
                                               type="checkbox"
+                                              key={`${priceKey}_off_${entry?.timestamp ?? 0}`}
                                               defaultChecked={entry ? entry.inOfferta : false}
                                               onChange={e => {
                                                 if (!entry) return;

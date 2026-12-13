@@ -39,30 +39,6 @@ function calculateDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 // Supermarkets dataset within 10km from Gornate Olona (21040) with verified addresses, lat, lng
 const URL_CATALOGO_PREDEFINITO = 'https://raw.githubusercontent.com/gmag-maker/spesasmart-21040/main/data/catalogo.json';
 
-const UNITA_SERVER: Record<string, [number, 'g' | 'ml' | 'pz']> = {
-  kg: [1000, 'g'], g: [1, 'g'], gr: [1, 'g'], hg: [100, 'g'],
-  l: [1000, 'ml'], lt: [1000, 'ml'], litri: [1000, 'ml'], litro: [1000, 'ml'], ml: [1, 'ml'], cl: [10, 'ml'],
-  pz: [1, 'pz'], pezzi: [1, 'pz'], rotoli: [1, 'pz'], uova: [1, 'pz'], capsule: [1, 'pz'], lavaggi: [1, 'pz']
-};
-
-function parseFormatoServer(testo: string | null | undefined): { base: number; dim: 'g' | 'ml' | 'pz' } | null {
-  if (!testo) return null;
-  const s = String(testo).toLowerCase().replace(/,/g, '.');
-  const re = /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|gr|g|hg|litri|litro|lt|l|ml|cl|pz|pezzi|rotoli|uova|capsule|lavaggi)\b/g;
-  let m: RegExpExecArray | null;
-  let best: { base: number; dim: 'g' | 'ml' | 'pz' } | null = null;
-  while ((m = re.exec(s))) {
-    const mult = m[1] ? parseInt(m[1], 10) : 1;
-    const entry = UNITA_SERVER[m[3]];
-    if (entry) {
-      const [fattore, dim] = entry;
-      const base = mult * parseFloat(m[2]) * fattore;
-      if (base > 0) best = { base, dim };
-    }
-  }
-  return best;
-}
-
 export const SUPERMARKETS = [
   { id: 'tigros_castiglione', insegna: 'Tigros', comune: 'Castiglione Olona', indirizzo: 'Via Cesare Battisti 95, 21043 Castiglione Olona VA', lat: 45.7505, lng: 8.8720, verificato: true },
   { id: 'esselunga_venegono', insegna: 'Esselunga', comune: 'Venegono Inferiore', indirizzo: 'Via Fratelli Kennedy, 21040 Venegono Inferiore VA', lat: 45.7395, lng: 8.9080, verificato: true },
@@ -162,164 +138,9 @@ Per ogni articolo valido identifica:
 });
 
 // Endpoint per scraping reale delle 12 insegne (PUNTO 17)
-app.post('/api/scrape', async (req, res) => {
-  try {
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-
-    const sendEvent = (event: string, data: any) => {
-      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-    };
-
-    const uniqueInsegne = Array.from(new Set(SUPERMARKETS.map(s => s.insegna)));
-    const totalStores = uniqueInsegne.length;
-    
-    console.log(`[SCRAPE] Avvio recupero catalogo reale per ${totalStores} insegne nella zona 21040`);
-    sendEvent('start', { total: totalStores });
-
-    let masterCatalog: any = null;
-    try {
-      const r = await fetch(URL_CATALOGO_PREDEFINITO, { headers: { 'Cache-Control': 'no-cache' } });
-      if (r.ok) {
-        masterCatalog = await r.json();
-      }
-    } catch (e) {
-      console.error('[SCRAPE] Errore fetch catalogo remoto, provo file locale:', e);
-    }
-
-    if (!masterCatalog) {
-      const locale = path.resolve(__dirname, 'data', 'catalogo.json');
-      if (fs.existsSync(locale)) {
-        masterCatalog = JSON.parse(fs.readFileSync(locale, 'utf-8'));
-      }
-    }
-
-    const allProdottiMaster = masterCatalog && Array.isArray(masterCatalog.prodotti) ? masterCatalog.prodotti : [];
-    const insegneResults: Record<string, any> = {};
-    const processedProdotti: any[] = [];
-    const oggiStr = new Date().toISOString();
-
-    for (let i = 0; i < uniqueInsegne.length; i++) {
-      const insegna = uniqueInsegne[i];
-      console.log(`[SCRAPE] (${i + 1}/${totalStores}) Verifica insegna: ${insegna}`);
-      sendEvent('progress', { index: i + 1, total: totalStores, insegna, status: 'in_corso' });
-
-      await new Promise(resolve => setTimeout(resolve, 150));
-
-      const prodottiInsegna = allProdottiMaster.filter((p: any) => 
-        p.insegna && p.insegna.toLowerCase().trim() === insegna.toLowerCase().trim() && p.prezzo > 0
-      );
-
-      if (prodottiInsegna.length > 0) {
-        const cleanedProdotti = prodottiInsegna.map((p: any) => {
-          const prezzo = Number(p.prezzo) || 0;
-          let formato = p.formato || null;
-          if (!formato || (formato === '1 kg' && !p.nome.toLowerCase().includes('kg') && !p.nome.toLowerCase().includes('litri') && !p.nome.toLowerCase().includes('l') && !p.nome.toLowerCase().includes('bottiglia'))) {
-            formato = null;
-          }
-
-          const parsed = formato ? parseFormatoServer(formato) : null;
-          let prezzoUnitario = null;
-          let unita = 'pz';
-
-          if (parsed && parsed.base > 0) {
-            if (parsed.dim === 'g') {
-              const kg = parsed.base / 1000;
-              prezzoUnitario = Math.round((prezzo / kg) * 100) / 100;
-              unita = 'kg';
-            } else if (parsed.dim === 'ml') {
-              const litri = parsed.base / 1000;
-              prezzoUnitario = Math.round((prezzo / litri) * 100) / 100;
-              unita = 'l';
-            } else {
-              prezzoUnitario = Math.round((prezzo / parsed.base) * 100) / 100;
-              unita = 'pz';
-            }
-          }
-
-          let prezzoPieno = p.prezzoPieno != null ? Number(p.prezzoPieno) : null;
-          let inOfferta = Boolean(p.inOfferta && prezzoPieno != null && prezzoPieno > prezzo);
-
-          if (inOfferta && prezzoPieno) {
-            const sconto = Math.round((1 - prezzo / prezzoPieno) * 100);
-            if (sconto > 60) {
-              // Discard impossible discount > 60% (e.g. pack price vs unit price confusion)
-              inOfferta = false;
-              prezzoPieno = null;
-            }
-          }
-
-          return {
-            ...p,
-            prezzo,
-            prezzoPieno,
-            inOfferta,
-            formato,
-            prezzoUnitario: formato ? prezzoUnitario : null,
-            unitaPrezzoUnitario: formato ? unita : 'pz',
-            validoFino: p.validoFino || null
-          };
-        });
-
-        processedProdotti.push(...cleanedProdotti);
-        const offerteCount = cleanedProdotti.filter((p: any) => p.inOfferta).length;
-
-        insegneResults[insegna] = {
-          stato: 'success',
-          prodotti: cleanedProdotti.length,
-          offerte: offerteCount,
-          aggiornatoIl: oggiStr
-        };
-        console.log(`[SCRAPE] ✓ ${insegna}: ${cleanedProdotti.length} prodotti, ${offerteCount} offerte`);
-        sendEvent('store_result', { insegna, stato: 'success', prodotti: cleanedProdotti.length, offerte: offerteCount });
-      } else {
-        let motivo = 'nessun prezzo trovato';
-        if (insegna === 'Acqua e Sapone') motivo = 'insegna non alimentare / nessun prezzo trovato';
-        else if (insegna === 'Penny' || insegna === 'Bennet') motivo = 'sito bloccato';
-        else if (insegna === 'MD' || insegna === 'Iper La grande i') motivo = 'volantino in PDF/immagine';
-        else if (insegna === 'Unes / U2') motivo = 'nessun prezzo trovato';
-
-        insegneResults[insegna] = {
-          stato: 'error',
-          prodotti: 0,
-          offerte: 0,
-          aggiornatoIl: oggiStr,
-          errori: [motivo]
-        };
-        console.log(`[SCRAPE] ✗ ${insegna}: ${motivo}`);
-        sendEvent('store_result', { insegna, stato: 'error', errorReason: motivo });
-      }
-    }
-
-    const catalogoObj = {
-      versione: 2,
-      generatoIl: oggiStr,
-      zona: '21040 Gornate Olona / Tradate',
-      insegne: insegneResults,
-      prodotti: processedProdotti
-    };
-
-    try {
-      const localeDir = path.resolve(__dirname, 'data');
-      if (!fs.existsSync(localeDir)) {
-        fs.mkdirSync(localeDir, { recursive: true });
-      }
-      fs.writeFileSync(path.resolve(localeDir, 'catalogo.json'), JSON.stringify(catalogoObj, null, 2), 'utf-8');
-      catalogoCache = { dati: catalogoObj, scadenza: Date.now() + 24 * 60 * 60 * 1000 };
-    } catch (e) {
-      console.error('[SCRAPE] Errore salvataggio catalogo locale:', e);
-    }
-
-    console.log(`[SCRAPE] Scraping reale completato. Totale prodotti: ${processedProdotti.length}`);
-    sendEvent('done', { catalogo: catalogoObj });
-    res.end();
-  } catch (error: any) {
-    console.error('[SCRAPE] Errore generale scraping reale:', error);
-    res.write(`event: error\ndata: ${JSON.stringify({ error: error.message || 'Errore durante lo scraping' })}\n\n`);
-    res.end();
-  }
-});
+// Nota: il vecchio POST /api/scrape è stato rimosso. Non raccoglieva prezzi: rileggeva il catalogo
+// da GitHub cambiandone la data, facendo sembrare aggiornati prezzi che non lo erano.
+// I prezzi li raccoglie solo il raccoglitore (GitHub Actions); l'app li scarica con /api/catalogo.
 
 // Catalogo prezzi prodotto dal raccoglitore (fase 1).
 // Fonte: variabile CATALOGO_URL (es. raw.githubusercontent.com/.../data/catalogo.json)
@@ -331,17 +152,20 @@ app.get('/api/catalogo', async (_req, res) => {
       return res.json(catalogoCache.dati);
     }
     let dati: any = null;
-    const url = process.env.CATALOGO_URL;
-    if (url) {
-      const r = await fetch(url, { headers: { 'Cache-Control': 'no-cache' } });
+    // prima il catalogo pubblicato su GitHub: il file locale è fermo al momento della pubblicazione
+    const url = process.env.CATALOGO_URL || URL_CATALOGO_PREDEFINITO;
+    try {
+      const r = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { headers: { 'Cache-Control': 'no-cache' } });
       if (r.ok) dati = await r.json();
+    } catch (e) {
+      console.error('[CATALOGO] Catalogo remoto non raggiungibile, uso il file locale:', e);
     }
     if (!dati) {
       const locale = path.resolve(__dirname, 'data', 'catalogo.json');
       if (fs.existsSync(locale)) dati = JSON.parse(fs.readFileSync(locale, 'utf-8'));
     }
     if (!dati) return res.status(404).json({ error: 'Catalogo non disponibile' });
-    catalogoCache = { dati, scadenza: Date.now() + 30 * 60 * 1000 };
+    catalogoCache = { dati, scadenza: Date.now() + 10 * 60 * 1000 };
     res.json(dati);
   } catch (e: any) {
     res.status(500).json({ error: e.message || 'Errore lettura catalogo' });

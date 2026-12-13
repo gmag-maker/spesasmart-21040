@@ -108,7 +108,8 @@ export const INSEGNE = [
   {
     insegna: 'Eurospin',
     home: 'https://www.eurospin.it/',
-    ricerca: false,
+    // prova la casella di ricerca del sito; se non c'è, il raccoglitore la salta da solo (vedi rapporto)
+    ricerca: 'campo',
     offerte: [],
     scopriOfferte: true,
     attivo: true,

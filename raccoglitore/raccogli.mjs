@@ -422,13 +422,21 @@ async function main() {
       }
     }
   }
-  // insegne non raccolte in questo giro (es. --solo): si conservano
+  // insegne non raccolte in questo giro (es. --solo o disattivate): si conservano,
+  // ma solo i prezzi rilevati da meno di GIORNI_VALIDITA_PRECEDENTE giorni
   if (precedente) {
     for (const [ins, st] of Object.entries(precedente.insegne || {})) {
-      if (!statoInsegne[ins]) {
-        statoInsegne[ins] = st;
-        nuovi.push(...(precedente.prodotti || []).filter(p => p.insegna === ins));
-      }
+      if (statoInsegne[ins]) continue;
+      const vecchi = (precedente.prodotti || []).filter(p => p.insegna === ins &&
+        ora - new Date(p.rilevatoIl).getTime() < GIORNI_VALIDITA_PRECEDENTE * 86400000);
+      nuovi.push(...vecchi);
+      const tutti = (precedente.prodotti || []).filter(p => p.insegna === ins).length;
+      statoInsegne[ins] = {
+        ...st,
+        prodotti: vecchi.length,
+        offerte: vecchi.filter(p => p.inOfferta).length,
+        stato: tutti > 0 && vecchi.length === 0 ? 'scaduto' : st.stato
+      };
     }
   }
   // via le offerte scadute

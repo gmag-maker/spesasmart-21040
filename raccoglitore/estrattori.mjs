@@ -263,6 +263,8 @@ export function completa(prodotti, { insegna, rilevatoIl, base, query, validitaP
     const nome = pulisciNome(p.nome);
     if (nome.length < 3 || /^(aggiungi|scopri|vedi|acquista|carrello|super prezzo|offerta|promo)/i.test(nome)) continue;
     if (p.prezzo > 300) continue;
+    // sconto oltre il 60%: uno dei due prezzi è quasi sempre unitario (al pezzo/al kg): dato inaffidabile
+    if (p.prezzoPieno && p.prezzoPieno > 0 && p.prezzo / p.prezzoPieno < 0.4) continue;
     if (p.validoFino && new Date(p.validoFino).getTime() > Date.now() + 60 * 86400000) p.validoFino = null;
     const formato = p.origine === 'dom'
       ? (parseFormato(nome) || parseFormato(p.formato))
