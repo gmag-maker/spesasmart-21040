@@ -14,8 +14,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { INSEGNE, PAROLE_OFFERTE } from './insegne.mjs';
-import { daJsonLd, daJson, jsonIncorporati, completa, somiglianza, parseValidita } from './estrattori.mjs';
+import { daJsonLd, daJson, jsonIncorporati, completa, somiglianza, parseValidita, scartaCentesimi } from './estrattori.mjs';
 import { estraiDalDom } from './dom.mjs';
+import { prodottiPenny, prodottiEurospin, pagineEurospin, prodottiIper } from './lettori.mjs';
 import { regolePer, consentito } from './robots.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -167,15 +168,21 @@ class Sessione {
     const page = this.page;
     const html = await page.content();
     const trovati = [];
-    trovati.push(...daJsonLd(html));
-    for (const j of jsonIncorporati(html)) trovati.push(...daJson(j));
-    for (const r of this.reteJson) trovati.push(...daJson(r.body).map(p => ({ ...p, origine: 'rete' })));
+    const soloRete = this.cfg.lettoreRete === 'iper';
+    if (soloRete) {
+      // volantino Iper: i prodotti si leggono dalle risposte JSON, la pagina serve solo per le date
+      for (const r of this.reteJson) trovati.push(...prodottiIper(r.body));
+    } else {
+      trovati.push(...daJsonLd(html));
+      for (const j of jsonIncorporati(html)) trovati.push(...daJson(j));
+      for (const r of this.reteJson) trovati.push(...daJson(r.body).map(p => ({ ...p, origine: 'rete' })));
+    }
     let testoPagina = '';
     try {
       const dom = await page.evaluate(estraiDalDom);
       const ultimo = dom.pop();
       testoPagina = ultimo?.__testoPagina || '';
-      for (const d of dom) trovati.push({ ...d, validoFino: d.validitaTesto ? parseValidita(d.validitaTesto) : null });
+      if (!soloRete) for (const d of dom) trovati.push({ ...d, validoFino: d.validitaTesto ? parseValidita(d.validitaTesto) : null });
     } catch (e) {
       this.rapporto.avvisi.push(`${etichetta}: lettura pagina non riuscita (${e.message.split('\n')[0]})`);
     }
@@ -207,6 +214,58 @@ class Sessione {
       bloccato
     });
     if (bloccato) this.rapporto.avvisi.push(`pagina bloccata dal sito (protezione anti-bot): ${page.url().split('?')[0]}`);
+    return risultato;
+  }
+
+  // Scarica una pagina senza browser (per i lettori dedicati), rispettando robots.txt e le pause
+  async scarica(url) {
+    if (!this.permesso(url)) {
+      this.rapporto.avvisi.push(`robots.txt non consente ${url}: saltato`);
+      return null;
+    }
+    if (this.visite > 0) await pausaGentile();
+    this.visite++;
+    try {
+      const r = await this.context.request.get(url, { timeout: 45000, headers: { 'Accept-Language': 'it-IT,it;q=0.9' } });
+      const testo = r.ok() ? await r.text() : '';
+      this.rapporto.log.push({ url: url.split('?')[0] + (url.includes('?') ? '?…' : ''), stato: r.status(), titolo: '', prodotti: 0, testo: testo.length });
+      if (DIAGNOSI) {
+        const dir = path.join(DIAG_DIR, slug(this.cfg.insegna));
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, String(this.visite).padStart(2, '0') + '-scarica.html'), testo);
+      }
+      return r.ok() ? testo : null;
+    } catch (e) {
+      this.rapporto.errori.push(`scaricamento ${url}: ${e.message.split('\n')[0]}`);
+      return null;
+    }
+  }
+
+  // Lettori dedicati (vedi lettori.mjs): offerte del volantino lette come dati
+  async leggiConLettore() {
+    const cfg = this.cfg;
+    const rilevatoIl = new Date().toISOString();
+    const trovati = [];
+    if (cfg.lettore === 'penny') {
+      for (const u of cfg.offerte || []) {
+        const html = await this.scarica(u);
+        if (html) trovati.push(...prodottiPenny(html, u));
+      }
+    } else if (cfg.lettore === 'eurospin') {
+      for (const u of cfg.offerte || []) {
+        const html = await this.scarica(u);
+        if (!html) continue;
+        trovati.push(...prodottiEurospin(html));
+        const pagine = Math.min(pagineEurospin(html), cfg.maxPagine || 30);
+        for (let n = 2; n <= pagine; n++) {
+          const h = await this.scarica(u + (u.includes('?') ? '&' : '?') + 'page=' + n);
+          if (h) trovati.push(...prodottiEurospin(h));
+        }
+      }
+    }
+    const risultato = completa(trovati, { insegna: cfg.insegna, rilevatoIl, base: cfg.home });
+    const ultimo = this.rapporto.log[this.rapporto.log.length - 1];
+    if (ultimo) ultimo.prodotti = risultato.length;
     return risultato;
   }
 
@@ -277,6 +336,7 @@ class Sessione {
     const visti = new Set();
     return links
       .filter(l => sito(l.href) === sito(origin))
+      .filter(l => !this.cfg.filtroLink || new RegExp(this.cfg.filtroLink).test(l.href))
       .map(l => l.href.split('#')[0])
       .filter(h => !/\.(pdf|jpg|png)$/i.test(h) && !visti.has(h) && visti.add(h))
       .slice(0, MAX_LINK_OFFERTE);
@@ -290,6 +350,12 @@ async function raccogliInsegna(browser, cfg, prodottiLista) {
   const inizio = Date.now();
   try {
     await s.apri();
+
+    // 0) Insegne con lettore dedicato: il volantino si legge come dati, senza browser
+    if (cfg.lettore) {
+      tutti.push(...await s.leggiConLettore());
+      throw { fine: true };
+    }
 
     // A) Offerte: home + pagine note + link "offerte/volantino" scoperti
     const daHome = await s.visita(cfg.home, 'home');
@@ -323,7 +389,7 @@ async function raccogliInsegna(browser, cfg, prodottiLista) {
       }
     }
   } catch (e) {
-    rapporto.errori.push('errore generale: ' + e.message.split('\n')[0]);
+    if (!e || !e.fine) rapporto.errori.push('errore generale: ' + String(e && e.message || e).split('\n')[0]);
   } finally {
     await s.chiudi();
   }
@@ -334,7 +400,7 @@ async function raccogliInsegna(browser, cfg, prodottiLista) {
     const k = p.nome.toLowerCase() + '|' + p.prezzo;
     if (!mappa.has(k)) mappa.set(k, p);
   }
-  const prodotti = [...mappa.values()];
+  const prodotti = scartaCentesimi([...mappa.values()]);
   rapporto.prodotti = prodotti.length;
   rapporto.offerte = prodotti.filter(p => p.inOfferta).length;
   rapporto.secondi = Math.round((Date.now() - inizio) / 1000);

@@ -1817,7 +1817,7 @@ export default function App() {
                                   <div className="flex flex-wrap items-center gap-2">
                                     {item.trovati === 0 ? (
                                       <span className="text-amber-800 font-bold text-xs bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                                        Non vende gli articoli della lista
+                                        Nessun prezzo disponibile: apri il volantino o inseriscilo a mano
                                       </span>
                                     ) : (
                                       <span className="font-semibold text-slate-700">Articoli trovati: {item.trovati}/{articoli.length}</span>

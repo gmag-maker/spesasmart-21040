@@ -59,11 +59,11 @@ export const INSEGNE = [
   {
     insegna: 'Penny',
     home: 'https://www.penny.it/',
+    lettore: 'penny',
     ricerca: false,
-    offerte: [],
-    scopriOfferte: true,
-    attivo: false,
-    note: 'Volantino solo come immagini sfogliabili (verificato il 12/12/2026): prezzi da inserire a mano.'
+    offerte: ['https://www.penny.it/offerte'],
+    attivo: true,
+    note: 'La pagina /offerte contiene i prodotti del volantino come dati (nome, peso, prezzo, prezzo PENNYCard, validità): verificato il 13/12/2026.'
   },
   {
     insegna: 'MD',
@@ -96,24 +96,28 @@ export const INSEGNE = [
   },
   {
     insegna: 'Iper La grande i',
-    home: 'https://www.iper.it/',
-    ricerca: 'url',
-    urlRicerca: 'https://iperdrive.iper.it/search?q={q}',
-    offerte: [],
-    scopriOfferte: true,
-    cap: '21054',
-    attivo: false,
-    note: 'IperDrive mostra i prezzi solo dopo la scelta del punto vendita e il volantino è a immagini (verificato il 12/12/2026): prezzi da inserire a mano.'
-  },
-  {
-    insegna: 'Eurospin',
-    home: 'https://www.eurospin.it/',
-    // la ricerca del sito (/it-it/risultati-di-ricerca/?q=) mostra i prodotti SENZA prezzo (verificato il 13/12/2026)
+    // il volantino digitale per punto vendita elenca i prodotti come testo (verificato il 13/12/2026);
+    // il punto vendita Iper più vicino con volantino online è Varese
+    home: 'https://volantini.iper.it/punti-vendita/iper-varese/',
     ricerca: false,
     offerte: [],
     scopriOfferte: true,
+    filtroLink: '/punti-vendita/iper-varese/promozioni/',
+    lettoreRete: 'iper',
     attivo: true,
-    note: 'Solo offerte / volantino.'
+    note: 'Volantino digitale del punto vendita di Varese (volantini.iper.it).'
+  },
+  {
+    insegna: 'Eurospin',
+    home: 'https://www.eurospin.com/it-it/',
+    lettore: 'eurospin',
+    // la ricerca del sito (/it-it/risultati-di-ricerca/?q=) mostra i prodotti SENZA prezzo (verificato il 13/12/2026)
+    ricerca: false,
+    // elenco di tutti i prodotti in offerta del volantino nazionale, 12 per pagina (&page=N)
+    offerte: ['https://www.eurospin.com/it-it/prodotti/?by_typeOffer=offerta&by_typeOffer=family&by_typeOffer=limitati&by_typeOffer=ribassati'],
+    maxPagine: 30,
+    attivo: true,
+    note: 'Elenco prodotti in offerta del sito (circa 280 offerte, verificato il 13/12/2026).'
   },
   {
     insegna: 'Aldi',

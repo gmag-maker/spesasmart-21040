@@ -98,8 +98,14 @@ export function somiglianza(richiesta: string, nome: string): number {
   for (const t of q) if (tokenCorrisponde(t, n)) hit++;
   // la prima parola (es. "latte", "pasta") conta di più
   const primaOk = tokenCorrisponde(q[0], n);
-  return (hit / q.length) * (primaOk ? 1 : 0.6);
+  // parole in più nel nome trovato ("chicken salad di petto di pollo") abbassano il punteggio
+  const extra = n.filter(t => !tokenCorrisponde(t, q)).length;
+  const precisione = n.length ? (n.length - extra) / n.length : 0;
+  return (hit / q.length) * (primaOk ? 1 : 0.6) * (0.75 + 0.25 * precisione);
 }
+
+// prezzo al kg/l oltre questa soglia: quasi sempre un prezzo letto male o un formato sbagliato
+const MAX_EURO_KG_L = 100;
 
 // ---------- formati ----------
 
@@ -137,9 +143,10 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
   const risultati: Abbinamento[] = [];
 
   for (const p of candidati) {
-    const testo = `${p.nome} ${p.marca || ''}`;
+    // le note tra parentesi ("con PENNYCard", "prezzo Family") non fanno parte del nome
+    const testo = `${p.nome.replace(/\([^)]*\)/g, ' ')} ${p.marca || ''}`;
     let punteggio = somiglianza(art.prodotto, testo);
-    if (punteggio < 0.6) continue;
+    if (punteggio < 0.55) continue;
 
     let marcaDiversa = false;
     if (marcaTok.length) {
@@ -152,11 +159,21 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
     let prezzoPienoConfezione = p.prezzoPieno;
     let riproporzionato = false;
     const fProd = parseFormato(p.formato) || parseFormato(p.nome);
+    // prezzo al kg/l impossibile per la spesa di tutti i giorni: dato da scartare
+    if (fProd && fProd.dim !== 'pz' && p.prezzo / fProd.base * 1000 > MAX_EURO_KG_L) continue;
+    if (!fProd && p.prezzo > 40) continue;
+    if (fRich && !fProd) {
+      // senza formato il prezzo non è confrontabile: si accetta solo se il nome corrisponde bene
+      if (punteggio < 0.85) continue;
+      punteggio -= 0.1;
+    }
     if (fRich && fProd) {
       if (fRich.dim !== fProd.dim) {
         punteggio -= 0.25;
       } else {
         const rapporto = fRich.base / fProd.base;
+        // formati troppo diversi (250 g contro 4x250 g, 1 l contro 6x1,5 l): non confrontabili
+        if (rapporto < 0.5 || rapporto > 2) continue;
         if (rapporto < 0.8 || rapporto > 1.25) {
           prezzoConfezione = Math.round(p.prezzo * rapporto * 100) / 100;
           prezzoPienoConfezione = p.prezzoPieno ? Math.round(p.prezzoPieno * rapporto * 100) / 100 : null;

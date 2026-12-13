@@ -241,6 +241,22 @@ export function jsonIncorporati(html) {
   return out;
 }
 
+// Toglie i prezzi letti in centesimi come euro: "Spaghetti 75" quando lo stesso prodotto
+// risulta anche a 0,75 € (succede con JSON che mescolano prezzi in euro e in centesimi)
+export function scartaCentesimi(prodotti) {
+  const perNome = new Map();
+  for (const p of prodotti) {
+    const k = normalizza(p.nome);
+    if (!perNome.has(k)) perNome.set(k, []);
+    perNome.get(k).push(p.prezzo);
+  }
+  return prodotti.filter(p => {
+    if (!Number.isInteger(p.prezzo) || p.prezzo < 10) return true;
+    const altri = perNome.get(normalizza(p.nome)) || [];
+    return !altri.some(v => v !== p.prezzo && Math.abs(v * 100 - p.prezzo) < 1);
+  });
+}
+
 // Pulisce, completa e deduplica i prodotti trovati
 export function pulisciNome(nome) {
   let n = String(nome || '').replace(/\s+/g, ' ').trim()
