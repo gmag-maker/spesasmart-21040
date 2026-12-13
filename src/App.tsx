@@ -208,6 +208,18 @@ function getPriceStatus(timestamp: number) {
   return { label: `inserito il ${dateObj.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`, expired: false };
 }
 
+// Pagine ufficiali dei volantini (verificate il 13/12/2026); le altre insegne usano una ricerca
+const VOLANTINI_UFFICIALI: Record<string, string> = {
+  'MD': 'https://www.mdspa.it/punti-vendita/Lombardia/VA-Varese/954-VENEGONO-INFERIORE/',
+  'Penny': 'https://www.penny.it/offerte',
+  'Eurospin': 'https://www.eurospin.com/it-it/volantino/',
+  'Iper La grande i': 'https://volantini.iper.it/punti-vendita/iper-varese/',
+  'Unes / U2': 'https://www.unes.it/it/volantino',
+  'Esselunga': 'https://www.esselunga.it/it-it/promozioni/volantini.html',
+  'Lidl': 'https://www.lidl.it/c/volantino-lidl/s10018048',
+  'Aldi': 'https://www.aldi.it/offerte-settimanali/offerte-di-questa-settimana'
+};
+
 function isOffertaValidaOggi(validoFino: string | null): boolean {
   if (!validoFino) return true;
   const oggi = new Date();
@@ -1580,7 +1592,7 @@ export default function App() {
                           {isOpen && (
                             <div className="p-4 bg-white border-t border-slate-200 space-y-4">
                               <a
-                                href={`https://www.google.com/search?q=${encodeURIComponent(`volantino ${store.insegna} ${store.comune} offerte valide oggi`)}`}
+                                href={VOLANTINI_UFFICIALI[store.insegna] || `https://www.google.com/search?q=${encodeURIComponent(`volantino ${store.insegna} ${store.comune} offerte valide oggi`)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="w-full bg-primario hover:bg-primario-scuro text-white font-bold px-4 py-3 rounded-xl transition flex items-center justify-center gap-2 text-sm min-h-[44px]"
