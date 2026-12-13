@@ -18,7 +18,7 @@ Per ogni insegna:
   (si leggono solo i prodotti che ti servono, non l'intero catalogo).
 
 Regole di cortesia: rispetta `robots.txt`, fa una pausa di 2,5–4 secondi tra le pagine e gira
-3 volte a settimana. Se un'insegna non restituisce nulla, si tengono i suoi dati del giro
+una volta al giorno. Se un'insegna non restituisce nulla, si tengono i suoi dati del giro
 precedente (fino a 14 giorni). Le offerte scadute vengono tolte.
 
 ## Messa in funzione su GitHub (una volta sola)
@@ -33,7 +33,7 @@ precedente (fino a 14 giorni). Le offerte scadute vengono tolte.
    `https://raw.githubusercontent.com/TUO-UTENTE/spesasmart-21040/main/data/catalogo.json`
    → **Salva e carica**.
 
-Da lì in poi la raccolta parte da sola lunedì, mercoledì e venerdì alle 6:17.
+Da lì in poi la raccolta parte da sola ogni giorno alle 7:30 (ora italiana): prezzi pronti per le 8:00.
 
 ## Primo giro: taratura
 
