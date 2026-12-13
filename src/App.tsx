@@ -156,6 +156,19 @@ const SAMPLE_LISTS = [
       { id: '4', prodotto: 'Uova biologiche', brand_preferito: null, confezioni: 1, formato: '6 pz' },
       { id: '5', prodotto: 'Pane in cassetta integrale', brand_preferito: 'Mulino Bianco', confezioni: 1, formato: '400 g' }
     ]
+  },
+  {
+    titolo: "Detersivi, casa e bricolage",
+    articoli: [
+      { id: '1', prodotto: 'Detersivo lavatrice liquido', brand_preferito: null, confezioni: 1, formato: '40 lavaggi' },
+      { id: '2', prodotto: 'Detersivo piatti', brand_preferito: null, confezioni: 1, formato: '1 l' },
+      { id: '3', prodotto: 'Ammorbidente', brand_preferito: null, confezioni: 1, formato: '2 l' },
+      { id: '4', prodotto: 'Sgrassatore', brand_preferito: null, confezioni: 1, formato: '750 ml' },
+      { id: '5', prodotto: 'Carta da cucina', brand_preferito: null, confezioni: 1, formato: '4 rotoli' },
+      { id: '6', prodotto: 'Shampoo', brand_preferito: null, confezioni: 1, formato: '250 ml' },
+      { id: '7', prodotto: 'Pile stilo AA', brand_preferito: null, confezioni: 1, formato: '4 pz' },
+      { id: '8', prodotto: 'Lampadina LED', brand_preferito: null, confezioni: 1, formato: '1 pz' }
+    ]
   }
 ];
 
@@ -450,8 +463,8 @@ export default function App() {
       data: new Date().toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
       titolo: listTitle,
       articoli: [...articoli],
-      migliorInsegna: classificaUnico[0]?.insegna,
-      totaleStimato: classificaUnico[0]?.totale
+      migliorInsegna: classificaUnico[0]?.trovati ? classificaUnico[0].insegna : undefined,
+      totaleStimato: classificaUnico[0]?.trovati ? classificaUnico[0].totale : undefined
     };
     const updated = [newItem, ...storico.slice(0, 9)];
     setStorico(updated);
@@ -874,7 +887,12 @@ export default function App() {
     });
 
     const sogliaMinima = Math.ceil(articoli.length * (minDisponibilita / 100));
-    const list = Object.values(mapInsegna).filter(item => item.trovati >= sogliaMinima || item.trovati === 0);
+    // se nessun negozio raggiunge la soglia si mostrano comunque quelli con almeno un prezzo;
+    // i negozi senza prezzi restano in fondo e non possono mai risultare "migliore scelta"
+    const tutti = Object.values(mapInsegna);
+    const conPrezzi = tutti.filter(item => item.trovati > 0);
+    const sopraSoglia = conPrezzi.filter(item => item.trovati >= sogliaMinima);
+    const list = [...(sopraSoglia.length ? sopraSoglia : conPrezzi), ...tutti.filter(item => item.trovati === 0)];
 
     list.sort((a, b) => {
       if (a.trovati === 0 && b.trovati > 0) return 1;
@@ -1764,7 +1782,7 @@ export default function App() {
                 </div>
 
                 <div className="space-y-4">
-                  {classificaUnico.length > 0 && (() => {
+                  {classificaUnico.length > 0 && classificaUnico[0].trovati > 0 && (() => {
                       const winner = classificaUnico[0];
                       const isBasatoSuStime = winner.prezziRilevati < articoli.length / 2;
                       return (
@@ -1845,7 +1863,7 @@ export default function App() {
                               <div>
                                 <div className="flex items-center gap-2">
                                   <h5 className="font-bold text-slate-900 text-sm">{item.insegna}</h5>
-                                  {idx === 0 && (
+                                  {idx === 0 && item.trovati > 0 && (
                                     <span className="bg-accento text-slate-900 font-extrabold cifre text-xs px-2 py-0.5 rounded-full">
                                       MIGLIOR SCELTA UNICA
                                     </span>

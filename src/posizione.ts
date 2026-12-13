@@ -3,7 +3,7 @@
 // - negozi: OpenStreetMap tramite Overpass API (servizio pubblico gratuito)
 // Se il GPS è negato o Overpass non risponde si usa l'elenco predefinito della zona 21040.
 
-export type CategoriaNegozio = 'supermercato' | 'ipermercato' | 'discount' | 'casa_persona';
+export type CategoriaNegozio = 'supermercato' | 'ipermercato' | 'discount' | 'casa_persona' | 'bricolage';
 
 export interface Negozio {
   id: string;
@@ -76,10 +76,32 @@ const INSEGNE: Array<[RegExp, string, CategoriaNegozio]> = [
   [/\bcrai\b/, 'Crai', 'supermercato'],
   [/\bdecò\b|\bdeco\b/, 'Decò', 'supermercato'],
   [/todis/, 'Todis', 'discount'],
-  [/prix/, 'Prix', 'discount']
+  [/prix/, 'Prix', 'discount'],
+  // detersivi, casa e cura della persona
+  [/saponi\s*(e|&)\s*profumi/, 'Saponi e Profumi', 'casa_persona'],
+  [/pinalli/, 'Pinalli', 'casa_persona'],
+  [/ipersoap/, 'Ipersoap', 'casa_persona'],
+  [/kasanova/, 'Kasanova', 'casa_persona'],
+  [/maury'?s/, "Maury's", 'casa_persona'],
+  [/casa\s*cosi/, 'Casa Così', 'casa_persona'],
+  // bricolage, ferramenta, giardino
+  [/leroy\s*merlin/, 'Leroy Merlin', 'bricolage'],
+  [/tecnomat/, 'Tecnomat', 'bricolage'],
+  [/brico\s*ok/, 'Brico OK', 'bricolage'],
+  [/brico\s*center|bricocenter/, 'Bricocenter', 'bricolage'],
+  [/brico\s*io\b|bricoio/, 'Brico io', 'bricolage'],
+  [/bricoman/, 'Bricoman', 'bricolage'],
+  [/bricofer/, 'Bricofer', 'bricolage'],
+  [/brico\s*piu/, 'Brico Più', 'bricolage'],
+  [/\bobi\b/, 'OBI', 'bricolage'],
+  [/wurth/, 'Würth', 'bricolage']
 ];
 
+const SHOP_BRICOLAGE = ['doityourself', 'hardware', 'paint', 'trade', 'garden_centre'];
+const SHOP_CASA = ['chemist', 'cosmetics', 'houseware', 'household', 'variety_store', 'drugstore'];
+
 function categoriaDaShop(shop: string, nome: string): CategoriaNegozio {
+  if (SHOP_BRICOLAGE.includes(shop)) return 'bricolage';
   if (['chemist', 'cosmetics', 'houseware', 'household', 'variety_store', 'drugstore'].includes(shop)) return 'casa_persona';
   if (shop === 'department_store' || /\biper/.test(nome)) return 'ipermercato';
   return 'supermercato';
@@ -104,6 +126,11 @@ const PREDEFINITI: Array<Omit<Negozio, 'distanza'>> = [
   { id: 'iper_solbiate', insegna: 'Iper La grande i', nome: 'Iper La grande i', categoria: 'ipermercato', comune: 'Solbiate Arno', indirizzo: 'Via del Sempione, Solbiate Arno VA', lat: 45.7089, lng: 8.8123, verificato: false },
   { id: 'eurospin_tradate', insegna: 'Eurospin', nome: 'Eurospin', categoria: 'discount', comune: 'Tradate', indirizzo: 'Via Como, Tradate VA', lat: 45.7098, lng: 8.9156, verificato: false },
   { id: 'aldi_tradate', insegna: 'Aldi', nome: 'Aldi', categoria: 'discount', comune: 'Tradate', indirizzo: 'Via Aquileia, Tradate VA', lat: 45.7056, lng: 8.9012, verificato: false },
+  // punti vendita da OpenStreetMap (verificati il 13/12/2026)
+  { id: 'tigota_tradate', insegna: 'Tigotà', nome: 'Tigotà', categoria: 'casa_persona', comune: 'Tradate', indirizzo: 'Via della Fornace Cortellezzi 32, Tradate VA', lat: 45.6983, lng: 8.9107, verificato: true },
+  { id: 'tecnomat_venegono', insegna: 'Tecnomat', nome: 'Tecnomat', categoria: 'bricolage', comune: 'Venegono Superiore', indirizzo: 'Venegono Superiore VA', lat: 45.7343, lng: 8.8825, verificato: false },
+  { id: 'leroymerlin_solbiate', insegna: 'Leroy Merlin', nome: 'Leroy Merlin', categoria: 'bricolage', comune: 'Solbiate Arno', indirizzo: 'Via del Lavoro 40, Solbiate Arno VA', lat: 45.7220, lng: 8.8109, verificato: true },
+  { id: 'bricook_tradate', insegna: 'Brico OK', nome: 'Brico OK', categoria: 'bricolage', comune: 'Tradate', indirizzo: 'Via della Fornace Cortellezzi 20, Tradate VA', lat: 45.6988, lng: 8.9103, verificato: true },
   { id: 'bennet_tradate', insegna: 'Bennet', nome: 'Bennet', categoria: 'ipermercato', comune: 'Tradate', indirizzo: 'Via F. Baracca, Tradate VA', lat: 45.7012, lng: 8.8954, verificato: false }
 ];
 
@@ -135,8 +162,8 @@ const OVERPASS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 ];
 
-// supermercati, ipermercati, discount, drogherie / casa e cura della persona
-const SHOP_REGEX = '^(supermarket|department_store|chemist|cosmetics|houseware|household|variety_store|drugstore)$';
+// supermercati, ipermercati, discount, drogherie / detersivi / casa e persona, bricolage e ferramenta
+const SHOP_REGEX = '^(supermarket|department_store|chemist|cosmetics|houseware|household|variety_store|drugstore|doityourself|hardware|paint|trade|garden_centre)$';
 
 async function chiediOverpass(query: string): Promise<any> {
   let ultimo: unknown = null;
@@ -147,7 +174,13 @@ async function chiediOverpass(query: string): Promise<any> {
       const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(query), signal: ctrl.signal,
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
       clearTimeout(t);
-      if (r.ok) return await r.json();
+      if (r.ok) {
+        // un server che blocca le richieste risponde 200 con {"error": ...}: si passa al successivo
+        const j = await r.json().catch(() => null);
+        if (j && Array.isArray(j.elements)) return j;
+        ultimo = new Error(j?.error || j?.remark || 'risposta non valida');
+        continue;
+      }
       ultimo = new Error(`HTTP ${r.status}`);
     } catch (e) { ultimo = e; }
   }
@@ -174,9 +207,8 @@ export async function cercaNegoziVicini(pos: Posizione, raggioKm: number): Promi
     if (!riconosciuta && !tag.name) continue;
 
     const insegna = riconosciuta?.insegna || tag.brand || tag.name;
-    const categoria = riconosciuta?.categoria === 'casa_persona' || ['chemist', 'cosmetics', 'houseware', 'household', 'variety_store', 'drugstore'].includes(shop)
-      ? 'casa_persona'
-      : riconosciuta?.categoria || categoriaDaShop(shop, testo.toLowerCase());
+    const categoria: CategoriaNegozio = riconosciuta?.categoria
+      || (SHOP_CASA.includes(shop) ? 'casa_persona' : categoriaDaShop(shop, testo.toLowerCase()));
     const comune = tag['addr:city'] || '';
     const via = [tag['addr:street'], tag['addr:housenumber']].filter(Boolean).join(' ');
     const chiave = `${insegna}_${lat.toFixed(4)}_${lng.toFixed(4)}`;
@@ -230,5 +262,6 @@ export const ETICHETTA_CATEGORIA: Record<CategoriaNegozio, string> = {
   supermercato: 'Supermercato',
   ipermercato: 'Ipermercato',
   discount: 'Discount',
-  casa_persona: 'Casa e persona'
+  casa_persona: 'Detersivi, casa e persona',
+  bricolage: 'Bricolage e ferramenta'
 };
