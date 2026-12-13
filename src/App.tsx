@@ -48,6 +48,9 @@ import {
   ETICHETTA_CATEGORIA
 } from './posizione';
 import { ottimizzaPercorso, type TabellaPrezzi } from './percorso';
+import LettoreOcr from './LettoreOcr';
+import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
+import type { ProdottoCatalogo } from './catalogo';
 import {
   Catalogo,
   caricaCatalogo,
@@ -220,6 +223,11 @@ const VOLANTINI_UFFICIALI: Record<string, string> = {
   'Aldi': 'https://www.aldi.it/offerte-settimanali/offerte-di-questa-settimana'
 };
 
+function linkVolantino(insegna: string, comune: string): string {
+  return VOLANTINI_UFFICIALI[insegna] ||
+    `https://www.google.com/search?q=${encodeURIComponent(`volantino ${insegna} ${comune} offerte valide oggi`)}`;
+}
+
 function isOffertaValidaOggi(validoFino: string | null): boolean {
   if (!validoFino) return true;
   const oggi = new Date();
@@ -322,7 +330,20 @@ export default function App() {
   });
 
   // Catalogo prezzi raccolto dai siti (fase 1)
-  const [catalogo, setCatalogo] = useState<Catalogo | null>(() => catalogoInCache());
+  const [catalogoBase, setCatalogo] = useState<Catalogo | null>(() => catalogoInCache());
+  // prezzi letti con l'OCR dai volantini, salvati sul telefono e uniti al catalogo dei siti
+  const [prezziOcr, setPrezziOcr] = useState<ProdottoCatalogo[]>(() => caricaPrezziOcr());
+  useEffect(() => { salvaPrezziOcr(prezziOcr); }, [prezziOcr]);
+  const catalogo = useMemo<Catalogo | null>(() => {
+    if (!prezziOcr.length) return catalogoBase;
+    const base: Catalogo = catalogoBase || { versione: 1, generatoIl: new Date().toISOString(), insegne: {}, prodotti: [] };
+    return { ...base, prodotti: [...base.prodotti, ...prezziOcr] };
+  }, [catalogoBase, prezziOcr]);
+  const prodottiAutomaticiPerInsegna = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const p of catalogoBase?.prodotti || []) m[p.insegna] = (m[p.insegna] || 0) + 1;
+    return m;
+  }, [catalogoBase]);
   const [catalogoOrigine, setCatalogoOrigine] = useState<string>(catalogoInCache() ? 'copia salvata' : '');
   const [catalogoErrore, setCatalogoErrore] = useState<string>('');
   const [loadingCatalogo, setLoadingCatalogo] = useState(false);
@@ -1173,6 +1194,22 @@ export default function App() {
           </div>
         )}
 
+        {/* Lettore OCR dei volantini: negozi entro il raggio dalla posizione GPS */}
+        <LettoreOcr
+          negozi={SUPERMARKETS_LIST}
+          raggioKm={raggioKm}
+          etichettaPosizione={posizione.etichetta}
+          prodottiAutomatici={prodottiAutomaticiPerInsegna}
+          prezziOcr={prezziOcr}
+          linkVolantino={n => linkVolantino(n.insegna, n.comune)}
+          onAggiungi={nuovi => setPrezziOcr(v => {
+            const chiave = (p: ProdottoCatalogo) => `${p.insegna}|${p.nome.toLowerCase()}`;
+            const nuoveChiavi = new Set(nuovi.map(chiave));
+            return [...v.filter(p => !nuoveChiavi.has(chiave(p))), ...nuovi];
+          })}
+          onRimuovi={ins => setPrezziOcr(v => v.filter(p => p.insegna !== ins))}
+        />
+
         {/* Sample Lists quick loader */}
         <div className="bg-white rounded-2xl p-4 border border-emerald-100 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
@@ -1592,7 +1629,7 @@ export default function App() {
                           {isOpen && (
                             <div className="p-4 bg-white border-t border-slate-200 space-y-4">
                               <a
-                                href={VOLANTINI_UFFICIALI[store.insegna] || `https://www.google.com/search?q=${encodeURIComponent(`volantino ${store.insegna} ${store.comune} offerte valide oggi`)}`}
+                                href={linkVolantino(store.insegna, store.comune)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="w-full bg-primario hover:bg-primario-scuro text-white font-bold px-4 py-3 rounded-xl transition flex items-center justify-center gap-2 text-sm min-h-[44px]"

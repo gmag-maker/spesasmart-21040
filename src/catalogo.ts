@@ -104,8 +104,6 @@ export function somiglianza(richiesta: string, nome: string): number {
   return (hit / q.length) * (primaOk ? 1 : 0.6) * (0.75 + 0.25 * precisione);
 }
 
-// prezzo al kg/l oltre questa soglia: quasi sempre un prezzo letto male o un formato sbagliato
-const MAX_EURO_KG_L = 100;
 
 // ---------- formati ----------
 
@@ -160,8 +158,8 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
     let riproporzionato = false;
     const fProd = parseFormato(p.formato) || parseFormato(p.nome);
     // prezzo al kg/l impossibile per la spesa di tutti i giorni: dato da scartare
-    if (fProd && fProd.dim !== 'pz' && p.prezzo / fProd.base * 1000 > MAX_EURO_KG_L) continue;
-    if (!fProd && p.prezzo > 40) continue;
+    // (nessun tetto al prezzo al kg: cosmetici, profumi e detersivi possono costare molto al kg)
+    if (!fProd && p.prezzo > 150) continue;
     if (fRich && !fProd) {
       // senza formato il prezzo non è confrontabile: si accetta solo se il nome corrisponde bene
       if (punteggio < 0.85) continue;
