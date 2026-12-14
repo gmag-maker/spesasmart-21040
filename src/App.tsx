@@ -31,7 +31,9 @@ import {
   Route,
   Crosshair,
   Users,
-  Share2
+  Share2,
+  Moon,
+  Sun
 } from 'lucide-react';
 import * as Condivisa from './condivisa';
 import {
@@ -454,6 +456,16 @@ export default function App() {
 
   // History & saved lists
   const [storico, setStorico] = useState<StoricoItem[]>([]);
+  // Tema: "chiaro" (modalità negozio) o "scuro" (modalità notte), ricordato sul telefono
+  const [tema, setTema] = useState<'chiaro' | 'scuro'>(() => {
+    try { return localStorage.getItem('spesasmart-tema') === 'scuro' ? 'scuro' : 'chiaro'; } catch { return 'chiaro'; }
+  });
+  useEffect(() => {
+    if (tema === 'scuro') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema === 'scuro' ? '#111A2E' : '#0A365C');
+    try { localStorage.setItem('spesasmart-tema', tema); } catch { /* niente memoria: va bene lo stesso */ }
+  }, [tema]);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [listTitle, setListTitle] = useState('La mia spesa');
   const [filterInsegna, setFilterInsegna] = useState('Tutti');
@@ -981,7 +993,7 @@ export default function App() {
       <div aria-hidden="true" className="filigrana-mg filigrana-mg-bianca" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}logo-bianco.png)` }} />
       <div aria-hidden="true" className="filigrana-mg filigrana-mg-colore" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}logo-filigrana.png)` }} />
       {/* Top Header */}
-      <header className="testata-carbonio text-white sticky top-0 z-30">
+      <header className="testata bg-primario text-white sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Logo MG" width={48} height={48} className="w-12 h-12 shrink-0 drop-shadow" />
@@ -989,12 +1001,21 @@ export default function App() {
               <h1 className="text-lg font-bold tracking-tight flex items-center gap-1.5">
                 SpesaSmart
               </h1>
-              <p className="text-xs text-slate-300 flex items-center gap-1">
+              <p className="text-xs text-emerald-100 flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-amber-300" /> {posizione.etichetta} · raggio {raggioKm} km
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              onClick={() => setTema(tema === 'scuro' ? 'chiaro' : 'scuro')}
+              className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-xs flex items-center gap-1.5 transition text-white font-medium"
+              title={tema === 'scuro' ? 'Modalità negozio (chiaro)' : 'Modalità notte (scuro)'}
+              aria-label={tema === 'scuro' ? 'Passa alla modalità negozio' : 'Passa alla modalità notte'}
+            >
+              {tema === 'scuro' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-amber-300" />}
+              <span className="hidden sm:inline">{tema === 'scuro' ? 'Negozio' : 'Notte'}</span>
+            </button>
             <button
               onClick={() => setShowHistoryModal(true)}
               className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-xs flex items-center gap-1.5 transition text-white font-medium"
@@ -1565,7 +1586,7 @@ export default function App() {
                 step="5"
                 value={minDisponibilita}
                 onChange={e => setMinDisponibilita(Number(e.target.value))}
-                className="w-full accent-[#1b4a8c] cursor-pointer h-2 bg-slate-200 rounded-lg"
+                className="w-full accent-[#0A365C] cursor-pointer h-2 bg-slate-200 rounded-lg"
               />
               <div className="flex justify-between text-xs text-slate-500 font-mono">
                 <span>0% (Tutti)</span>
@@ -1801,9 +1822,9 @@ export default function App() {
                       const winner = classificaUnico[0];
                       const isBasatoSuStime = winner.prezziRilevati < articoli.length / 2;
                       return (
-                        <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="bg-green-50 border-2 border-green-700 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="space-y-1">
-                            <span className="text-xs font-bold text-emerald-800">Vincitore Risparmio Unico</span>
+                            <span className="text-xs font-bold text-green-800">Vincitore Risparmio Unico</span>
                             <h4 className="text-xl font-extrabold text-slate-900">
                               {winner.insegna} — {winner.comune}
                             </h4>
@@ -1870,13 +1891,13 @@ export default function App() {
                             key={item.insegna}
                             className={`p-4 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                               idx === 0
-                                ? 'bg-emerald-50/40 border-emerald-300 shadow-sm'
+                                ? 'bg-green-50 border-2 border-green-700 shadow-sm'
                                 : 'bg-white border-slate-200 hover:border-slate-300'
                             }`}
                           >
                             <div className="flex items-center gap-3">
                               <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs ${
-                                idx === 0 ? 'bg-primario text-white' : 'bg-slate-100 text-slate-700'
+                                idx === 0 ? 'bg-green-700 text-white' : 'bg-slate-100 text-slate-700'
                               }`}>
                                 #{idx + 1}
                               </div>
@@ -1884,7 +1905,7 @@ export default function App() {
                                 <div className="flex items-center gap-2">
                                   <h5 className="font-bold text-slate-900 text-sm">{item.insegna}</h5>
                                   {idx === 0 && item.trovati > 0 && (
-                                    <span className="bg-accento text-slate-900 font-extrabold cifre text-xs px-2 py-0.5 rounded-full">
+                                    <span className="bg-green-700 text-white font-extrabold cifre text-xs px-2 py-0.5 rounded-full">
                                       MIGLIOR SCELTA UNICA
                                     </span>
                                   )}
@@ -1930,8 +1951,8 @@ export default function App() {
                               </a>
                               {item.risparmioOfferte > 0 && (
                                 <div className="text-right">
-                                  <div className="text-xs text-amber-700 font-semibold">Risparmio Offerte</div>
-                                  <div className="text-xs font-bold text-amber-600">-€ {item.risparmioOfferte.toFixed(2)}</div>
+                                  <div className="text-xs text-green-700 font-semibold">Risparmio Offerte</div>
+                                  <div className="text-xs font-bold text-green-700">-€ {item.risparmioOfferte.toFixed(2)}</div>
                                 </div>
                               )}
                               <div className="text-right">
@@ -1976,21 +1997,21 @@ export default function App() {
                   const unico = percorso.perNumeroNegozi[0];
                   return (
                     <>
-                      <div className="bg-emerald-50 border border-emerald-200 border-l-4 border-l-accento rounded-2xl p-4 space-y-2">
+                      <div className="bg-green-50 border-2 border-green-700 rounded-2xl p-4 space-y-2">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div>
-                            <span className="text-xs font-bold text-amber-800">Giro più conveniente</span>
-                            <h4 className="text-lg font-extrabold cifre text-amber-950">
+                            <span className="text-xs font-bold text-green-800">Giro più conveniente</span>
+                            <h4 className="text-lg font-extrabold cifre text-green-950">
                               {m.tappe.map(t => t.negozio.insegna).join(' → ')}
                             </h4>
-                            <p className="text-xs text-amber-800">
+                            <p className="text-xs text-green-800">
                               Spesa € {m.spesa.toFixed(2)} + {m.km} km (€ {m.costoViaggio.toFixed(2)}) · {m.trovati}/{articoli.length} articoli
                             </p>
                           </div>
                           <div className="text-right">
                             <div className="text-4xl font-bold cifre text-slate-900">€ {m.totale.toFixed(2)}</div>
                             {unico && unico !== m && unico.totale > m.totale && (
-                              <span className="text-xs bg-primario text-white px-2.5 py-1 rounded-full font-bold">
+                              <span className="text-xs bg-green-700 text-white px-2.5 py-1 rounded-full font-bold">
                                 € {(unico.totale - m.totale).toFixed(2)} in meno di un solo negozio
                               </span>
                             )}
