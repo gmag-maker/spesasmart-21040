@@ -189,3 +189,199 @@ export function pagineEurospin(html) {
   const m = String(html).match(/data-ssr-total-pages="(\d+)"/);
   return m ? parseInt(m[1], 10) : 1;
 }
+
+// ---------- MD: volantino.mdspa.it/<codice>.html (verificato il 13/12/2026) ----------
+// Lo sfogliatore del punto vendita (www.mdspa.it/sfogliatore/?id_pv=NNN) apre la pagina del volantino,
+// che contiene tutti i prodotti come dati: var data = [{name, title, sotto_titolo, brand, price,
+// priceOff, weight, weight_um, cardMD, ...}]. price = prezzo pieno, priceOff = prezzo in offerta.
+
+export function datiMdDaHtml(html) {
+  const s = String(html || '');
+  const i = s.search(/\bvar\s+data\s*=\s*\[/);
+  if (i < 0) return null;
+  const inizio = s.indexOf('[', i);
+  // fine dell'array: si cerca la parentesi chiusa che bilancia, ignorando quelle dentro le stringhe
+  let livello = 0, inStringa = false, esc = false;
+  for (let k = inizio; k < s.length; k++) {
+    const c = s[k];
+    if (inStringa) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStringa = false; continue; }
+    if (c === '"') inStringa = true;
+    else if (c === '[') livello++;
+    else if (c === ']' && --livello === 0) {
+      try { return JSON.parse(s.slice(inizio, k + 1)); } catch { return null; }
+    }
+  }
+  return null;
+}
+
+function formatoPeso(peso, unita) {
+  const q = Number(peso);
+  const u = String(unita || '').toLowerCase();
+  if (!q || !isFinite(q)) return null;
+  const n = Math.round(q * 1000) / 1000;
+  if (u === 'g' || u === 'gr') return n >= 1000 && n % 1000 === 0 ? `${n / 1000} kg` : `${n} g`;
+  if (u === 'ml') return n >= 1000 && n % 1000 === 0 ? `${n / 1000} l` : `${n} ml`;
+  if (u === 'kg' || u === 'l' || u === 'cl' || u === 'pz') return `${n} ${u}`;
+  return null;
+}
+
+export function prodottiMd(dati, validoFino = null, urlPagina = null) {
+  if (!Array.isArray(dati)) return [];
+  const out = [];
+  for (const p of dati) {
+    if (!p || !(p.title || p.name)) continue;
+    const pieno = parsePrezzo(p.price);
+    const offerta = parsePrezzo(p.priceOff);
+    const prezzo = offerta || pieno;
+    if (!prezzo) continue;
+    const titolo = decodifica(p.title || p.name);
+    const sotto = decodifica(p.sotto_titolo || '');
+    const nome = [titolo, sotto && !titolo.toLowerCase().includes(sotto.toLowerCase()) ? sotto : ''].filter(Boolean).join(' ');
+    out.push({
+      nome: nome + (p.cardMD ? ' (con Buona Spesa Card)' : ''),
+      marca: p.brand ? decodifica(p.brand) : null,
+      formato: formatoPeso(p.weight, p.weight_um),
+      prezzo,
+      prezzoPieno: pieno && pieno > prezzo ? pieno : null,
+      inOfferta: !!(pieno && pieno > prezzo),
+      validoFino,
+      url: urlPagina,
+      origine: 'volantino'
+    });
+  }
+  return out;
+}
+
+// ---------- Unes: www.unes.it/it/volantino/<id>-<comune> (verificato il 13/12/2026) ----------
+// La "Lista prodotti" del volantino è in window.flyerProducts.data (12 alla volta, "Carica altri").
+// Prodotto: name, brand, weight + unit, priceValue (pieno), discountedPrice.value (in offerta),
+// promotionMP_<negozio>.endDate "15/12".
+
+export function prodottiUnes(dati, oggi = new Date(), urlPagina = null) {
+  if (!Array.isArray(dati)) return [];
+  const out = [];
+  for (const p of dati) {
+    if (!p || !p.name) continue;
+    const pieno = parsePrezzo(p.priceValue);
+    const scontato = parsePrezzo(p.discountedPrice);
+    const prezzo = scontato || pieno;
+    if (!prezzo) continue;
+    const promo = p.promotion || Object.entries(p).find(([k]) => /^promotionMP_/.test(k))?.[1] || null;
+    const fine = promo && promo.endDate ? parseValidita('fino al ' + promo.endDate, oggi) : null;
+    const nome = decodifica(p.name);
+    out.push({
+      nome,
+      marca: p.brand ? decodifica(p.brand) : null,
+      formato: /\d\s*(g|kg|ml|l|cl|pz)\b/i.test(nome) ? null : formatoPeso(String(p.weight || '').replace(',', '.'), p.unit),
+      prezzo,
+      prezzoPieno: pieno && pieno > prezzo ? pieno : null,
+      inOfferta: !!(pieno && pieno > prezzo),
+      validoFino: fine,
+      url: p.url ? new URL(p.url, 'https://www.unes.it/it/').href : urlPagina,
+      origine: 'volantino'
+    });
+  }
+  return out;
+}
+
+// ---------- Esselunga: volantini del negozio e PDF con testo (verificato il 13/12/2026) ----------
+// La pagina del negozio (www.esselunga.it/it-it/promozioni/volantini.<negozio>.html) elenca i volantini
+// con lo stato ("In arrivo", "Ultimo giorno", "Altri 19 gg") e il link alla pagina del volantino, che
+// incorpora .../cdn/volantini/<codice>/<zona>/index.html. Il PDF scaricabile sta in
+// files/assets/common/downloads/volantino_esselunga.pdf ed è fatto di testo vero (non immagini).
+
+export function volantiniEsselunga(html, oggi = new Date(), base = 'https://www.esselunga.it') {
+  const s = String(html || '');
+  const out = [];
+  const re = /href="(\/it-it\/promozioni\/volantini\/volantino\.[^"]+\.html)"/g;
+  let m, ultimo = 0;
+  const visti = new Set();
+  while ((m = re.exec(s))) {
+    const prima = s.slice(ultimo, m.index);
+    const testo = decodifica(prima.slice(0, prima.lastIndexOf('<') >= 0 ? prima.lastIndexOf('<') : prima.length).replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]+>/g, ' ')).slice(-400);
+    ultimo = m.index + m[0].length;
+    if (visti.has(m[1])) continue;
+    visti.add(m[1]);
+    if (/in arrivo\s*$/i.test(testo.trim()) || /in arrivo/i.test(testo.slice(-40))) { out.push({ url: base + m[1], inArrivo: true, validoFino: null }); continue; }
+    let validoFino = null;
+    const giorni = testo.match(/altri\s+(\d{1,3})\s*gg/i);
+    const fineGiornata = d => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 21, 59, 0)).toISOString();
+    if (/ultimo giorno/i.test(testo.slice(-60))) validoFino = fineGiornata(oggi);
+    else if (giorni) validoFino = fineGiornata(new Date(oggi.getTime() + parseInt(giorni[1], 10) * 86400000));
+    else validoFino = parseValidita(testo.slice(-120), oggi);
+    out.push({ url: base + m[1], inArrivo: false, validoFino });
+  }
+  return out;
+}
+
+export function pdfDaPaginaEsselunga(html, base = 'https://www.esselunga.it') {
+  const m = String(html || '').match(/(?:https?:\/\/[^/"'\s]+)?\/?(cdn\/volantini\/[^"'\s<>]+?)\/index\.html/);
+  return m ? `${base}/${m[1]}/files/assets/common/downloads/volantino_esselunga.pdf` : null;
+}
+
+// Titoli di reparto e avvisi che nel PDF precedono il primo prodotto della pagina
+const INTESTAZIONI = /^(surgelati|alimentari|confezionati|freschi|ortofrutta|frutta e verdura|macelleria|pescheria|gastronomia|salumi|latticini|bevande|cura casa|cura della casa|cura persona|cura della persona|igiene|casa|bazar|natale|dolci|forno|panetteria|enoteca|vini|liquori)$/i;
+const AVVISI = /prezzo barrato|f[iì]daty|sconti\s+\d|percentuale|presente indicazione|esaurimento|la qualit[aà] ha|conviene, ogni giorno|^\d+\s*%$/i;
+
+// Da elementi di testo di una pagina PDF (in ordine) a prodotti: NOME | descrizione, formato | € | 4,49 | (€ 14,97 al kg) | 40 | % | € | 2, | 69
+export function prodottiDaTestoPdf(elementi) {
+  const t = (elementi || []).map(x => String(x == null ? '' : (x.str ?? x)).replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const out = [];
+  let testo = [];
+  let prezzi = [];
+  const chiudi = () => {
+    if (prezzi.length && testo.length) {
+      // via avvisi legali (frasi lunghe che finiscono col punto), titoli di reparto e slogan
+      const pulito = testo.filter(x => x.length <= 70 && !(x.length > 30 && /\.\s*$/.test(x)) && !AVVISI.test(x) && !INTESTAZIONI.test(x));
+      const iMinuscola = pulito.findIndex(x => /[a-zà-ù]/.test(x));
+      let nomeParti = iMinuscola < 0 ? pulito : pulito.slice(0, iMinuscola);
+      if (nomeParti.length > 3) nomeParti = nomeParti.slice(-3);
+      const descr = iMinuscola < 0 ? [] : pulito.slice(iMinuscola);
+      const nome = nomeParti.join(' ').replace(/\s+/g, ' ').trim();
+      if (nome && /[A-Za-zÀ-ÿ]{3}/.test(nome)) {
+        const descrizione = descr.join(' ').replace(/\s*,\s*$/, '').replace(/\s+/g, ' ').trim();
+        const prezzo = Math.min(...prezzi);
+        const pieno = Math.max(...prezzi);
+        out.push({
+          nome: (nome + (descrizione ? ', ' + descrizione : '')).slice(0, 140),
+          marca: null,
+          formato: null,
+          prezzo,
+          prezzoPieno: pieno > prezzo && pieno < prezzo * 3 ? pieno : null,
+          inOfferta: pieno > prezzo && pieno < prezzo * 3,
+          validoFino: null,
+          url: null,
+          origine: 'volantino-pdf'
+        });
+      }
+    }
+    testo = [];
+    prezzi = [];
+  };
+  for (let i = 0; i < t.length; i++) {
+    const x = t[i];
+    // prezzo al kg/l tra parentesi: "(", "€", "14,97 al kg)" -> si salta
+    if (x === '(' || /^\(\s*€?/.test(x)) {
+      while (i < t.length && !/\)/.test(t[i])) i++;
+      continue;
+    }
+    if (x === '€' || /^€\s*\d/.test(x)) {
+      let resto = x.replace(/^€\s*/, '');
+      let j = i;
+      if (!resto) resto = t[++j] || '';
+      let mm = resto.match(/^(\d{1,3}),(\d{2})$/);
+      if (!mm && /^\d{1,3},$/.test(resto) && /^\d{2}$/.test(t[j + 1] || '')) { mm = [null, resto.slice(0, -1), t[j + 1]]; j++; }
+      if (mm) {
+        prezzi.push(parseInt(mm[1], 10) + parseInt(mm[2], 10) / 100);
+        i = j;
+        continue;
+      }
+    }
+    // numeri della percentuale di sconto ("40", "%")
+    if (/^(\d{1,2}|%|-)$/.test(x)) continue;
+    if (prezzi.length) chiudi();
+    testo.push(x);
+  }
+  chiudi();
+  return out;
+}

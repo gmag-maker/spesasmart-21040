@@ -230,8 +230,8 @@ const VOLANTINI_UFFICIALI: Record<string, string> = {
   'Penny': 'https://www.penny.it/offerte',
   'Eurospin': 'https://www.eurospin.com/it-it/volantino/',
   'Iper La grande i': 'https://volantini.iper.it/punti-vendita/iper-varese/',
-  'Unes / U2': 'https://www.unes.it/it/volantino',
-  'Esselunga': 'https://www.esselunga.it/it-it/promozioni/volantini.html',
+  'Unes / U2': 'https://www.unes.it/it/volantino/186-fagnano-olona',
+  'Esselunga': 'https://www.esselunga.it/it-it/promozioni/volantini.esselunga-di-venegono-venegono-inferiore.ven.html',
   'Lidl': 'https://www.lidl.it/c/volantino-lidl/s10018048',
   'Aldi': 'https://www.aldi.it/offerte-settimanali/offerte-di-questa-settimana'
 };
@@ -366,7 +366,8 @@ export default function App() {
   const [offertaFilterInsegna, setOffertaFilterInsegna] = useState('Tutte');
   const [esitoAggiornamento, setEsitoAggiornamento] = useState<string>('');
 
-  // Ricarica il catalogo pubblicato dal raccoglitore (GitHub Actions: lunedì, mercoledì, venerdì).
+  // Ricarica il catalogo pubblicato dal raccoglitore (GitHub Actions: giro completo ogni mattina alle 7:30,
+  // giri rapidi dei volantini alle 10:40, 13:40, 16:40 e 19:40).
   // I prezzi NON si raccolgono dal telefono: si scarica l'ultima raccolta disponibile.
   const aggiornaCatalogo = async () => {
     setLoadingCatalogo(true);
@@ -382,7 +383,7 @@ export default function App() {
         if (r.origine === 'copia salvata') {
           setCatalogoErrore(`Connessione non riuscita (${r.errore || 'errore sconosciuto'}): uso la copia salvata sul telefono.`);
         } else if (r.catalogo.generatoIl === prima) {
-          setEsitoAggiornamento(`Hai già i prezzi più recenti (raccolti il ${data}). La prossima raccolta automatica è lunedì, mercoledì o venerdì mattina.`);
+          setEsitoAggiornamento(`Hai già i prezzi più recenti (raccolti il ${data}). La raccolta automatica gira ogni mattina alle 7:30 e poi ogni 3 ore fino a sera.`);
         } else {
           setEsitoAggiornamento(`Prezzi aggiornati: raccolta del ${data}.`);
         }
@@ -394,12 +395,31 @@ export default function App() {
     }
   };
 
+  // Aggiornamento automatico: all'apertura, quando si torna nell'app (se l'ultimo controllo ha più di
+  // 10 minuti) e ogni 30 minuti mentre l'app resta aperta. Scarica solo il catalogo già raccolto.
+  const ultimoControlloCatalogo = useRef(0);
   useEffect(() => {
-    // All'avvio carica la cache esistente senza forzare scraping automatico se non richiesto
-    caricaCatalogo().then(r => {
-      if (r.catalogo) setCatalogo(r.catalogo);
+    let attivo = true;
+    const controlla = async () => {
+      ultimoControlloCatalogo.current = Date.now();
+      const r = await caricaCatalogo();
+      if (!attivo) return;
+      if (r.catalogo) setCatalogo(prec => (prec && prec.generatoIl === r.catalogo!.generatoIl ? prec : r.catalogo));
       if (r.origine) setCatalogoOrigine(r.origine);
-    });
+    };
+    controlla();
+    const ogni30 = window.setInterval(() => { if (document.visibilityState === 'visible') controlla(); }, 30 * 60 * 1000);
+    const alRitorno = () => {
+      if (document.visibilityState === 'visible' && Date.now() - ultimoControlloCatalogo.current > 10 * 60 * 1000) controlla();
+    };
+    document.addEventListener('visibilitychange', alRitorno);
+    window.addEventListener('online', alRitorno);
+    return () => {
+      attivo = false;
+      window.clearInterval(ogni30);
+      document.removeEventListener('visibilitychange', alRitorno);
+      window.removeEventListener('online', alRitorno);
+    };
   }, []);
 
   // ricalcola il confronto quando arrivano nuovi prezzi (catalogo o inserimento manuale)
@@ -1069,13 +1089,13 @@ export default function App() {
               )}
 
               {catalogo && (() => {
-                // la raccolta automatica gira lunedì, mercoledì e venerdì: si avvisa solo oltre 3 giorni
+                // la raccolta automatica gira ogni giorno (più volte): si avvisa se è ferma da oltre 36 ore
                 const giorni = (Date.now() - new Date(catalogo.generatoIl).getTime()) / 86400000;
-                if (giorni > 3) {
+                if (giorni > 1.5) {
                   return (
                     <div className="p-3 bg-amber-100 border border-amber-300 rounded-xl text-amber-950 font-bold text-xs flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                      Prezzi raccolti {Math.floor(giorni)} giorni fa: la raccolta automatica potrebbe non essere andata a buon fine. Tocca "Ricarica prezzi raccolti"; se il problema resta, controlla la scheda Actions su GitHub.
+                      Prezzi raccolti {giorni < 2 ? 'più di un giorno' : `${Math.floor(giorni)} giorni`} fa: la raccolta automatica potrebbe non essere andata a buon fine. Tocca "Ricarica prezzi raccolti"; se il problema resta, controlla la scheda Actions su GitHub.
                     </div>
                   );
                 }

@@ -97,10 +97,16 @@ export function somiglianza(richiesta, nome) {
 }
 
 // Date tipo "dal 08/12 al 14/12", "fino al 14/12/2026", "valido fino al 14.12"
+// e con il mese in lettere: "dal 2 al 15 dic 2026", "dall'1 al 13 Dicembre", "fino al 24 dicembre"
+const MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 export function parseValidita(testo, oggi = new Date()) {
   if (!testo) return null;
-  const s = String(testo).toLowerCase();
-  const m = s.match(/\b(?:fino\s+al|al|entro\s+il|scade\s+il|valid[oa]\s+fino\s+al)\s+(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?/);
+  const s = String(testo).toLowerCase().replace(/[’']/g, ' ');
+  let m = s.match(/\b(?:fino\s+al|al|entro\s+il|scade\s+il|valid[oa]\s+fino\s+al)\s+(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{2,4}))?/);
+  if (!m) {
+    const t = s.match(/\b(?:fino\s+al|al|entro\s+il|scade\s+il)\s+(\d{1,2})\s+(gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)[a-z]*\.?(?:\s+(\d{4}))?/);
+    if (t) m = [t[0], t[1], String(MESI.indexOf(t[2]) + 1), t[3]];
+  }
   if (!m) return null;
   const d = parseInt(m[1], 10), mo = parseInt(m[2], 10) - 1;
   let y = m[3] ? parseInt(m[3], 10) : oggi.getFullYear();

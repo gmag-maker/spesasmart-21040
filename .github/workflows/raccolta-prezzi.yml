@@ -7,8 +7,16 @@ on:
     # Partono entrambi; il passo "Controlla ora italiana" lascia proseguire solo quello giusto.
     - cron: '30 6 * * *'
     - cron: '30 5 * * *'
+    # giri rapidi durante la giornata (solo i volantini letti come dati: MD, Unes, Esselunga,
+    # Penny, Eurospin, Iper): nuove offerte e volantini che iniziano a metà giornata.
+    # 9:40, 12:40, 15:40, 18:40 UTC = 10:40, 13:40, 16:40, 19:40 d'inverno (un'ora dopo d'estate)
+    - cron: '40 9,12,15,18 * * *'
   workflow_dispatch:
     inputs:
+      rapida:
+        description: 'Giro rapido (solo volantini letti come dati, nessuna ricerca prodotti)'
+        type: boolean
+        default: false
       diagnosi:
         description: 'Salvare pagine, screenshot e JSON per la taratura'
         type: boolean
@@ -30,6 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       esegui: ${{ steps.ora.outputs.esegui }}
+      rapida: ${{ steps.ora.outputs.rapida }}
     steps:
       - name: Controlla ora italiana
         id: ora
@@ -39,12 +48,17 @@ jobs:
         run: |
           FUSO=$(TZ=Europe/Rome date +%z)   # +0100 inverno, +0200 estate
           ESEGUI=true
-          if [ "$EVENTO" = "schedule" ]; then
+          RAPIDA=false
+          if [ "$EVENTO" = "workflow_dispatch" ] && [ "${{ inputs.rapida }}" = "true" ]; then RAPIDA=true; fi
+          if [ "$EVENTO" = "schedule" ] && [ "$CRON" = "40 9,12,15,18 * * *" ]; then RAPIDA=true; fi
+          if [ "$EVENTO" = "schedule" ] && [ "$RAPIDA" = "false" ]; then
             if [ "$CRON" = "30 6 * * *" ] && [ "$FUSO" != "+0100" ]; then ESEGUI=false; fi
             if [ "$CRON" = "30 5 * * *" ] && [ "$FUSO" != "+0200" ]; then ESEGUI=false; fi
           fi
           echo "Fuso $FUSO, cron '$CRON', esegui=$ESEGUI"
+          echo "Giro rapido: $RAPIDA"
           echo "esegui=$ESEGUI" >> "$GITHUB_OUTPUT"
+          echo "rapida=$RAPIDA" >> "$GITHUB_OUTPUT"
 
   raccolta:
     needs: orario
@@ -70,8 +84,10 @@ jobs:
         env:
           DIAGNOSI: ${{ inputs.diagnosi }}
           SOLO: ${{ inputs.solo }}
+          RAPIDA: ${{ needs.orario.outputs.rapida }}
         run: |
           ARGS=()
+          if [ "$RAPIDA" = "true" ]; then ARGS+=("--rapida"); fi
           if [ "$DIAGNOSI" = "true" ]; then ARGS+=("--diagnosi"); fi
           if [ -n "$SOLO" ]; then ARGS+=("--solo=$SOLO"); fi
           node raccogli.mjs "${ARGS[@]}"
@@ -94,7 +110,7 @@ jobs:
           git config user.name "spesasmart-bot"
           git config user.email "spesasmart-bot@users.noreply.github.com"
           git add data/catalogo.json data/rapporto.md
-          git diff --cached --quiet || git commit -m "Catalogo prezzi $(date -u +%Y-%m-%d)"
+          git diff --cached --quiet || git commit -m "Catalogo prezzi $(TZ=Europe/Rome date +'%Y-%m-%d %H:%M')$([ "${{ needs.orario.outputs.rapida }}" = "true" ] && echo ' (rapida)')"
           # durante la raccolta (fino a 90 minuti) qualcuno può aver modificato main:
           # si riallinea prima di pubblicare, con qualche tentativo
           for i in 1 2 3; do

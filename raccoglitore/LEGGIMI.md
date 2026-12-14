@@ -3,6 +3,15 @@
 Visita i siti delle 12 insegne nel raggio di 10 km da Gornate Olona, legge prezzi e offerte
 **senza API e senza AI**, e pubblica un unico file `data/catalogo.json` che l'app legge (fase 2).
 
+## Quando gira
+
+- **Giro completo** ogni mattina alle 7:30 (prezzi pronti per le 8:00): tutte le insegne attive,
+  pagine offerte e ricerca dei prodotti di `prodotti.txt`.
+- **Giri rapidi** alle 10:40, 13:40, 16:40 e 19:40 (un'ora dopo con l'ora legale): solo le insegne il cui
+  volantino si legge come dati (MD, Unes, Esselunga, Penny, Eurospin, Iper). Durano pochi minuti e
+  colgono le offerte che cambiano durante la giornata. Le altre insegne restano quelle del giro del mattino.
+- L'app scarica da sola l'ultimo catalogo all'apertura, quando ci si torna e ogni 30 minuti.
+
 ## Come legge i prezzi
 
 Su ogni pagina prova quattro metodi e unisce i risultati:
@@ -12,7 +21,23 @@ Su ogni pagina prova quattro metodi e unisce i risultati:
 3. **Risposte JSON** che la pagina scarica mentre si carica (es. i risultati di ricerca).
 4. **Schede prodotto**: trova i prezzi in euro sulla pagina e risale al nome del prodotto.
 
-Per ogni insegna:
+Lettori dedicati, che leggono il volantino ufficiale come dati (verificati il 13/12/2026):
+
+| Insegna | Fonte |
+|---|---|
+| Penny | pagina `/offerte` (dati Nuxt incorporati) |
+| Eurospin | elenco prodotti in offerta del sito, pagina per pagina |
+| Iper | volantino digitale del punto vendita di Varese (risposte JSON) |
+| MD | sfogliatore del punto vendita di Venegono Inferiore: la pagina del volantino contiene tutti i prodotti (`var data = [...]`) |
+| Unes / U2 | "Lista prodotti" del volantino di Fagnano Olona, caricata 12 alla volta con "Carica altri" |
+| Esselunga | pagina dei volantini del negozio di Venegono Inferiore → PDF ufficiale di ogni volantino in corso, che è fatto di testo (non immagini); si salta quelli "In arrivo" e la scadenza viene da "Altri N gg" / "Ultimo giorno" |
+
+Se cambia il punto vendita di riferimento, si cambiano gli indirizzi in `insegne.mjs`
+(`sfogliatore` per MD, `offerte` per Unes, `paginaNegozio` per Esselunga).
+
+Ogni pagina e ogni file si prova due volte prima di arrendersi (errori di rete, risposte 429/5xx).
+
+Per le altre insegne:
 - apre la home e le pagine **offerte / volantino** (le trova da sola seguendo i link);
 - se l'insegna ha la spesa online, **cerca i prodotti** di `prodotti.txt` uno per uno
   (si leggono solo i prodotti che ti servono, non l'intero catalogo).
@@ -50,6 +75,8 @@ zip **diagnosi** dalla pagina dell'esecuzione e usalo per correggere `insegne.mj
 | `insegne.mjs` | indirizzi e modalità per ciascuna insegna: è il file da ritoccare |
 | `prodotti.txt` | prodotti abituali da cercare (dall'app: ⚙️ → *Copia lista per il raccoglitore*) |
 | `raccogli.mjs` | programma principale |
+| `lettori.mjs` | lettori dedicati dei volantini (Penny, Eurospin, Iper, MD, Unes, Esselunga) |
+| `pdf.mjs` | testo dei volantini in PDF (pdf.js, senza browser) |
 | `estrattori.mjs`, `dom.mjs` | lettura prezzi, formati, prezzo al kg/l, date di validità |
 | `robots.mjs` | rispetto di robots.txt |
 | `test/` | test automatici (`npm test`) |
@@ -61,7 +88,14 @@ cd raccoglitore
 npm install
 npx playwright install chromium
 node raccogli.mjs --solo=Tigros,Lidl --diagnosi
+node raccogli.mjs --rapida            # solo i volantini letti come dati
 ```
+
+## Insegne senza raccolta automatica
+
+**Acqua e Sapone** e **Bennet** rispondono "403 Access Denied" ai programmi automatici: è una scelta dei
+loro siti e il raccoglitore la rispetta (nessun trucco per aggirarla). I loro prezzi si inseriscono a mano
+o con la lettura OCR del volantino nell'app.
 
 ## Nota
 

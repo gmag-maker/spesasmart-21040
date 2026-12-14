@@ -6,6 +6,8 @@
 //   node raccogli.mjs --solo=Tigros,Lidl solo alcune insegne
 //   node raccogli.mjs --diagnosi         salva anche HTML, screenshot e JSON di rete in ./diagnosi
 //   node raccogli.mjs --max-prodotti=10  limita le ricerche per insegna
+//   node raccogli.mjs --rapida           solo le insegne che pubblicano il volantino come dati
+//                                        (giro breve, ripetuto più volte al giorno)
 //
 // Uscita: ../data/catalogo.json  e  ../data/rapporto.md
 
@@ -16,7 +18,8 @@ import { chromium } from 'playwright';
 import { INSEGNE, PAROLE_OFFERTE } from './insegne.mjs';
 import { daJsonLd, daJson, jsonIncorporati, completa, somiglianza, parseValidita, scartaCentesimi } from './estrattori.mjs';
 import { estraiDalDom } from './dom.mjs';
-import { prodottiPenny, prodottiEurospin, pagineEurospin, prodottiIper } from './lettori.mjs';
+import { prodottiPenny, prodottiEurospin, pagineEurospin, prodottiIper, datiMdDaHtml, prodottiMd, prodottiUnes, volantiniEsselunga, pdfDaPaginaEsselunga, prodottiDaTestoPdf } from './lettori.mjs';
+import { testoPdf } from './pdf.mjs';
 import { regolePer, consentito } from './robots.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +29,7 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => {
 }));
 
 const DIAGNOSI = !!args.diagnosi;
+const RAPIDA = !!args.rapida;
 const SOLO = args.solo ? String(args.solo).split(',').map(s => s.trim().toLowerCase()) : null;
 const MAX_PRODOTTI = parseInt(args['max-prodotti'] || '40', 10);
 const MAX_LINK_OFFERTE = parseInt(args['max-link-offerte'] || '4', 10);
@@ -147,13 +151,19 @@ class Sessione {
     this.reteJson = [];
     const page = this.page;
     let stato = null;
-    try {
-      const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-      stato = resp ? resp.status() : null;
-    } catch (e) {
-      this.rapporto.errori.push(`${etichetta}: apertura fallita (${e.message.split('\n')[0]})`);
-      this.rapporto.log.push({ url, stato: 'timeout', titolo: '', prodotti: 0 });
-      return [];
+    // due tentativi: un errore di rete o una risposta 429/5xx spesso passano al secondo giro
+    for (let tentativo = 1; tentativo <= 2; tentativo++) {
+      try {
+        const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        stato = resp ? resp.status() : null;
+        if (tentativo === 1 && stato && (stato === 429 || stato >= 500)) { await pausa(8000); continue; }
+        break;
+      } catch (e) {
+        if (tentativo === 1) { await pausa(8000); continue; }
+        this.rapporto.errori.push(`${etichetta}: apertura fallita (${e.message.split('\n')[0]})`);
+        this.rapporto.log.push({ url, stato: 'timeout', titolo: '', prodotti: 0 });
+        return [];
+      }
     }
     this.statoUltimo = stato;
     try { await page.waitForLoadState('networkidle', { timeout: 10000 }); } catch { }
@@ -217,28 +227,153 @@ class Sessione {
     return risultato;
   }
 
-  // Scarica una pagina senza browser (per i lettori dedicati), rispettando robots.txt e le pause
-  async scarica(url) {
+  // Scarica una pagina (o un file, con binario=true) senza browser, rispettando robots.txt e le pause.
+  // Due tentativi: un errore di rete o una risposta 429/5xx spesso passano al secondo giro.
+  async scarica(url, { binario = false } = {}) {
     if (!this.permesso(url)) {
       this.rapporto.avvisi.push(`robots.txt non consente ${url}: saltato`);
       return null;
     }
     if (this.visite > 0) await pausaGentile();
     this.visite++;
-    try {
-      const r = await this.context.request.get(url, { timeout: 45000, headers: { 'Accept-Language': 'it-IT,it;q=0.9' } });
-      const testo = r.ok() ? await r.text() : '';
-      this.rapporto.log.push({ url: url.split('?')[0] + (url.includes('?') ? '?…' : ''), stato: r.status(), titolo: '', prodotti: 0, testo: testo.length });
-      if (DIAGNOSI) {
-        const dir = path.join(DIAG_DIR, slug(this.cfg.insegna));
-        fs.mkdirSync(dir, { recursive: true });
-        fs.writeFileSync(path.join(dir, String(this.visite).padStart(2, '0') + '-scarica.html'), testo);
+    let ultimoErrore = '';
+    for (let tentativo = 1; tentativo <= 2; tentativo++) {
+      try {
+        const r = await this.context.request.get(url, { timeout: 90000, headers: { 'Accept-Language': 'it-IT,it;q=0.9' } });
+        if (tentativo === 1 && (r.status() === 429 || r.status() >= 500)) { await pausa(8000); continue; }
+        const dati = r.ok() ? (binario ? await r.body() : await r.text()) : null;
+        this.rapporto.log.push({ url: url.split('?')[0] + (url.includes('?') ? '?…' : ''), stato: r.status(), titolo: '', prodotti: 0, testo: dati ? dati.length : 0 });
+        if (DIAGNOSI && dati && !binario) {
+          const dir = path.join(DIAG_DIR, slug(this.cfg.insegna));
+          fs.mkdirSync(dir, { recursive: true });
+          fs.writeFileSync(path.join(dir, String(this.visite).padStart(2, '0') + '-scarica.html'), dati);
+        }
+        return dati;
+      } catch (e) {
+        ultimoErrore = e.message.split('\n')[0];
+        if (tentativo === 1) await pausa(8000);
       }
-      return r.ok() ? testo : null;
-    } catch (e) {
-      this.rapporto.errori.push(`scaricamento ${url}: ${e.message.split('\n')[0]}`);
-      return null;
     }
+    this.rapporto.errori.push(`scaricamento ${url}: ${ultimoErrore}`);
+    return null;
+  }
+
+  // Apre una pagina nel browser (per i lettori che leggono dati creati dalla pagina stessa)
+  async apriPagina(url) {
+    if (!this.permesso(url)) {
+      this.rapporto.avvisi.push(`robots.txt non consente ${url}: saltato`);
+      return false;
+    }
+    if (this.visite > 0) await pausaGentile();
+    this.visite++;
+    for (let tentativo = 1; tentativo <= 2; tentativo++) {
+      try {
+        const resp = await this.page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        const stato = resp ? resp.status() : null;
+        if (tentativo === 1 && stato && (stato === 429 || stato >= 500)) { await pausa(8000); continue; }
+        try { await this.page.waitForLoadState('networkidle', { timeout: 12000 }); } catch { }
+        if (await accettaCookie(this.page)) await pausa(800);
+        this.rapporto.log.push({ url: url.split('?')[0] + (url.includes('?') ? '?…' : ''), stato, titolo: (await this.page.title()).slice(0, 80), prodotti: 0 });
+        return stato == null || stato < 400;
+      } catch (e) {
+        if (tentativo === 2) {
+          this.rapporto.errori.push(`apertura ${url}: ${e.message.split('\n')[0]}`);
+          return false;
+        }
+        await pausa(8000);
+      }
+    }
+    return false;
+  }
+
+  // MD: lo sfogliatore del punto vendita apre in un riquadro la pagina del volantino con i dati
+  async leggiMd() {
+    const cfg = this.cfg;
+    let validoFino = null;
+    if (await this.apriPagina(cfg.paginaValidita || 'https://www.mdspa.it/volantino/')) {
+      try { validoFino = parseValidita(await this.page.evaluate(() => document.body.innerText.slice(0, 6000))); } catch { }
+    }
+    let html = null, urlVolantino = null;
+    if (await this.apriPagina(cfg.sfogliatore)) {
+      const fine = Date.now() + 25000;
+      while (!html && Date.now() < fine) {
+        const riquadro = this.page.frames().find(f => /volantino\.mdspa\.it\/[^/]+\.html/.test(f.url()));
+        if (riquadro) {
+          try { await riquadro.waitForLoadState('domcontentloaded', { timeout: 15000 }); html = await riquadro.content(); urlVolantino = riquadro.url(); } catch { }
+        }
+        if (!html) await pausa(1000);
+      }
+    }
+    let dati = html ? datiMdDaHtml(html) : null;
+    if (!dati && cfg.volantinoRiserva) {
+      // indirizzo del volantino verificato a mano: si usa se lo sfogliatore cambia
+      this.rapporto.avvisi.push('sfogliatore MD non letto: uso l\'indirizzo di riserva del volantino');
+      html = await this.scarica(cfg.volantinoRiserva);
+      dati = html ? datiMdDaHtml(html) : null;
+      urlVolantino = cfg.volantinoRiserva;
+    }
+    if (!dati) { this.rapporto.errori.push('dati del volantino MD non trovati'); return []; }
+    return prodottiMd(dati, validoFino, urlVolantino);
+  }
+
+  // Unes: la lista prodotti del volantino si carica 12 alla volta con "Carica altri"
+  async leggiUnes() {
+    const out = [];
+    for (const u of this.cfg.offerte || []) {
+      if (!await this.apriPagina(u)) continue;
+      try { await this.page.waitForFunction(() => window.flyerProducts && window.flyerProducts.isInitialized !== false && Array.isArray(window.flyerProducts.data), null, { timeout: 20000 }); } catch { }
+      for (let i = 0; i < 80; i++) {
+        const ancora = await this.page.evaluate(() => {
+          const fp = window.flyerProducts;
+          if (!fp || !fp.hasMore) return false;
+          const b = [...document.querySelectorAll('button')].find(x => /carica altri/i.test(x.innerText || '') && x.offsetParent);
+          if (!b) return false;
+          b.click();
+          return true;
+        }).catch(() => false);
+        if (!ancora) break;
+        await pausa(1200);
+      }
+      const dati = await this.page.evaluate(() => (window.flyerProducts?.data || []).map(p => ({
+        name: p.name, brand: p.brand, weight: p.weight, unit: p.unit, url: p.url,
+        priceValue: p.priceValue, discountedPrice: p.discountedPrice,
+        promotion: Object.entries(p).find(([k]) => /^promotionMP_/.test(k))?.[1] || null
+      }))).catch(() => []);
+      this.rapporto.log[this.rapporto.log.length - 1].prodotti = dati.length;
+      out.push(...prodottiUnes(dati, new Date(), u));
+    }
+    return out;
+  }
+
+  // Esselunga: pagina del negozio -> volantini in corso -> PDF con testo
+  async leggiEsselunga() {
+    const out = [];
+    const html = await this.scarica(this.cfg.paginaNegozio);
+    if (!html) return out;
+    const origine = new URL(this.cfg.paginaNegozio).origin;
+    const volantini = volantiniEsselunga(html, new Date(), origine).filter(v => !v.inArrivo).slice(0, this.cfg.maxVolantini || 12);
+    if (!volantini.length) this.rapporto.avvisi.push('nessun volantino in corso trovato nella pagina del negozio');
+    for (const v of volantini) {
+      const pagina = await this.scarica(v.url);
+      const pdf = pagina ? pdfDaPaginaEsselunga(pagina, origine) : null;
+      if (!pdf) { this.rapporto.avvisi.push(`PDF non trovato per ${v.url}`); continue; }
+      const dati = await this.scarica(pdf, { binario: true });
+      if (!dati) continue;
+      try {
+        const pagine = await testoPdf(dati, this.cfg.maxPagine || 40);
+        let n = 0;
+        for (const el of pagine) {
+          const prodotti = prodottiDaTestoPdf(el).map(p => ({ ...p, validoFino: v.validoFino, url: v.url }));
+          n += prodotti.length;
+          out.push(...prodotti);
+        }
+        this.rapporto.log[this.rapporto.log.length - 1].prodotti = n;
+        if (n === 0) this.rapporto.avvisi.push(`nessun prezzo nel PDF (forse fatto di immagini): ${pdf}`);
+      } catch (e) {
+        this.rapporto.errori.push(`lettura PDF ${pdf}: ${e.message.split('\n')[0]}`);
+      }
+    }
+    return out;
   }
 
   // Lettori dedicati (vedi lettori.mjs): offerte del volantino lette come dati
@@ -251,6 +386,12 @@ class Sessione {
         const html = await this.scarica(u);
         if (html) trovati.push(...prodottiPenny(html, u));
       }
+    } else if (cfg.lettore === 'md') {
+      trovati.push(...await this.leggiMd());
+    } else if (cfg.lettore === 'unes') {
+      trovati.push(...await this.leggiUnes());
+    } else if (cfg.lettore === 'esselunga') {
+      trovati.push(...await this.leggiEsselunga());
     } else if (cfg.lettore === 'eurospin') {
       for (const u of cfg.offerte || []) {
         const html = await this.scarica(u);
@@ -265,7 +406,7 @@ class Sessione {
     }
     const risultato = completa(trovati, { insegna: cfg.insegna, rilevatoIl, base: cfg.home });
     const ultimo = this.rapporto.log[this.rapporto.log.length - 1];
-    if (ultimo) ultimo.prodotti = risultato.length;
+    if (ultimo && !['md', 'unes', 'esselunga'].includes(cfg.lettore)) ultimo.prodotti = risultato.length;
     return risultato;
   }
 
@@ -438,14 +579,17 @@ function scriviRapporto(file, catalogo, rapporti) {
 
 async function main() {
   const prodottiLista = leggiProdotti();
-  const insegne = insegneConfig.filter(c => c.attivo !== false && (!SOLO || SOLO.includes(c.insegna.toLowerCase())));
+  // giro rapido: solo le insegne il cui volantino si legge come dati (poche pagine, nessuna ricerca);
+  // le altre restano quelle dell'ultimo giro completo
+  const insegne = insegneConfig.filter(c => c.attivo !== false && (!SOLO || SOLO.includes(c.insegna.toLowerCase())) &&
+    (!RAPIDA || c.lettore || c.lettoreRete));
   if (insegne.length === 0) {
     const disattivate = insegneConfig.filter(c => c.attivo === false).map(c => c.insegna).join(', ');
     console.error(`Nessuna insegna attiva da raccogliere (--solo=${SOLO ? SOLO.join(',') : ''}). Disattivate: ${disattivate}`);
     process.exit(1);
   }
   console.log(`Insegne: ${insegne.map(i => i.insegna).join(', ')}`);
-  console.log(`Prodotti da cercare: ${prodottiLista.length}${DIAGNOSI ? ' — modalità diagnosi' : ''}`);
+  console.log(RAPIDA ? 'Giro rapido: solo volantini letti come dati' : `Prodotti da cercare: ${prodottiLista.length}${DIAGNOSI ? ' — modalità diagnosi' : ''}`);
 
   const browser = await chromium.launch({
     headless: true,
@@ -511,6 +655,9 @@ async function main() {
   const catalogo = {
     versione: 1,
     generatoIl: new Date().toISOString(),
+    giro: RAPIDA ? 'rapido' : 'completo',
+    // ora dell'ultimo giro completo (con le ricerche dei prodotti): nei giri rapidi resta quella precedente
+    ultimoGiroCompleto: RAPIDA ? (precedente?.ultimoGiroCompleto || precedente?.generatoIl || null) : new Date().toISOString(),
     zona: 'Gornate Olona (21040) — raggio 10 km',
     insegne: statoInsegne,
     prodotti: validi

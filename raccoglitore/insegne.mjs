@@ -30,12 +30,16 @@ export const INSEGNE = [
   {
     insegna: 'Esselunga',
     home: 'https://www.esselunga.it/',
+    lettore: 'esselunga',
+    // pagina dei volantini del negozio di Venegono Inferiore (il più vicino): elenca i volantini in corso
+    // con i giorni rimasti; ogni volantino ha un PDF fatto di testo (verificato il 13/12/2026)
+    paginaNegozio: 'https://www.esselunga.it/it-it/promozioni/volantini.esselunga-di-venegono-venegono-inferiore.ven.html',
     ricerca: false,
     offerte: [],
-    scopriOfferte: true,
-    cap: '21040',
+    maxVolantini: 12,
+    maxPagine: 40,
     attivo: true,
-    note: 'Il catalogo completo (spesaonline) richiede accesso: si leggono solo le offerte pubbliche.'
+    note: 'Volantini del negozio di Venegono Inferiore, letti dai PDF ufficiali (testo, non immagini).'
   },
   {
     insegna: 'Lidl',
@@ -68,20 +72,27 @@ export const INSEGNE = [
   {
     insegna: 'MD',
     home: 'https://www.mdspa.it/',
+    lettore: 'md',
+    // sfogliatore del punto vendita di Venegono Inferiore (id 954): apre volantino.mdspa.it/<codice>.html,
+    // che contiene tutti i prodotti del volantino come dati (verificato il 13/12/2026)
+    sfogliatore: 'https://www.mdspa.it/sfogliatore/?id_pv=954',
+    paginaValidita: 'https://www.mdspa.it/volantino/',
+    volantinoRiserva: 'https://service-volantino.mdspa.it/nord_mac_nogas',
     ricerca: false,
     offerte: [],
-    scopriOfferte: true,
-    attivo: false,
-    note: 'Volantino solo come immagini (verificato il 12/12/2026): prezzi da inserire a mano.'
+    attivo: true,
+    note: 'Volantino del punto vendita di Venegono Inferiore (circa 300 prodotti come dati).'
   },
   {
     insegna: 'Unes / U2',
     home: 'https://www.unes.it/',
-    ricerca: 'campo',
-    offerte: [],
-    scopriOfferte: true,
-    attivo: false,
-    note: 'Volantino solo come immagini (verificato il 12/12/2026): prezzi da inserire a mano.'
+    lettore: 'unes',
+    // "Lista prodotti" del volantino del negozio di Fagnano Olona (id 186): circa 380 prodotti
+    // caricati come dati dalla pagina, 12 alla volta con "Carica altri" (verificato il 13/12/2026)
+    offerte: ['https://www.unes.it/it/volantino/186-fagnano-olona'],
+    ricerca: false,
+    attivo: true,
+    note: 'Volantino del negozio di Fagnano Olona.'
   },
   {
     insegna: 'Carrefour Market',
