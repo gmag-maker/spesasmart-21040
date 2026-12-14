@@ -24,7 +24,8 @@ const MAX_STORICO = 150;
 const COMUNI = [
   'Latte parzialmente scremato', 'Latte intero', 'Latte fresco intero', 'Latte fresco parzialmente scremato',
   'Latte senza lattosio', 'Yogurt bianco', 'Yogurt alla frutta', 'Yogurt greco', 'Burro', 'Panna da cucina',
-  'Mozzarella', 'Parmigiano Reggiano', 'Grana Padano', 'Ricotta', 'Stracchino', 'Gorgonzola', 'Mascarpone',
+  'Latte di capra', 'Yogurt di capra', 'Caprino fresco', 'Ricotta di capra', 'Formaggio di capra', 'Formaggio stagionato di capra',
+  'Burro di capra', 'Mozzarella', 'Parmigiano Reggiano', 'Grana Padano', 'Ricotta', 'Stracchino', 'Gorgonzola', 'Mascarpone',
   'Uova', 'Prosciutto cotto', 'Prosciutto crudo', 'Salame', 'Mortadella', 'Bresaola', 'Speck', 'Wurstel',
   'Guanciale', 'Pancetta a cubetti', 'Petto di pollo', 'Fettine di pollo', 'Cosce di pollo', 'Carne macinata',
   'Fettine di vitello', 'Salsiccia', 'Hamburger', 'Tonno in scatola', 'Tonno all\'olio di oliva', 'Salmone affumicato',
