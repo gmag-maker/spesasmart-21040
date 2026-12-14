@@ -5,9 +5,9 @@
 @import "tailwindcss";
 
 /*
-  Tema chiaro ad alto contrasto, pensato per leggere bene in negozio e al sole.
-  Verde petrolio per le azioni, zafferano solo per risparmio e giro migliore.
-  Carattere: Atkinson Hyperlegible (progettato per la leggibilità).
+  Tema "Bugatti" (14/12/2026): sobrio, chiaro e leggibile al sole.
+  Blu Bugatti per le azioni, carbonio per testata e testi, acciaio satinato
+  per evidenze e superfici. Carattere: Atkinson Hyperlegible.
 */
 @theme {
   --font-sans: 'Atkinson Hyperlegible', ui-sans-serif, system-ui, sans-serif;
@@ -19,39 +19,79 @@
   --text-sm: 1rem;
   --text-sm--line-height: 1.45;
 
-  --color-pagina: #f3f5f4;
-  --color-primario: #0b5563;
-  --color-primario-scuro: #08404b;
-  --color-accento: #f2b300;
+  --color-pagina: #eef0f2;        /* acciaio chiarissimo */
+  --color-primario: #1b4a8c;      /* blu Bugatti */
+  --color-primario-scuro: #12345f;
+  --color-accento: #5b8fd6;       /* blu Bugatti chiaro, per il fuoco */
+  --color-carbonio: #1a1c1f;
+  --color-acciaio: #b9c0c8;
 
-  /* scala del colore principale (verde petrolio) al posto di "emerald" */
-  --color-emerald-50: #eaf4f5;
-  --color-emerald-100: #d2e8eb;
-  --color-emerald-200: #a9d2d8;
-  --color-emerald-300: #7dbac3;
-  --color-emerald-400: #3f98a6;
-  --color-emerald-500: #1a7c8c;
-  --color-emerald-600: #0b6b7a;
-  --color-emerald-700: #0b5563;
-  --color-emerald-800: #08404b;
-  --color-emerald-900: #062f38;
-  --color-emerald-950: #041f25;
+  /* blu Bugatti al posto di "emerald" */
+  --color-emerald-50: #eef3fa;
+  --color-emerald-100: #dbe5f3;
+  --color-emerald-200: #b8cbe7;
+  --color-emerald-300: #8eabd7;
+  --color-emerald-400: #5b86c2;
+  --color-emerald-500: #3466ab;
+  --color-emerald-600: #23559b;
+  --color-emerald-700: #1b4a8c;
+  --color-emerald-800: #12345f;
+  --color-emerald-900: #0c2545;
+  --color-emerald-950: #07172b;
 
-  /* zafferano al posto di "amber" */
-  --color-amber-50: #fff8e1;
-  --color-amber-100: #ffedb3;
-  --color-amber-200: #ffe07a;
-  --color-amber-300: #ffd03d;
-  --color-amber-400: #f2b300;
-  --color-amber-500: #d99a00;
-  --color-amber-600: #a87500;
-  --color-amber-700: #7f5900;
-  --color-amber-800: #604300;
-  --color-amber-900: #463100;
-  --color-amber-950: #2b1e00;
+  /* blu Bugatti anche al posto di "teal" */
+  --color-teal-50: #eef3fa;
+  --color-teal-200: #b8cbe7;
+  --color-teal-700: #1b4a8c;
+  --color-teal-800: #12345f;
+
+  /* acciaio satinato al posto di "amber" (evidenze, risparmio, giro migliore) */
+  --color-amber-50: #f4f6f8;
+  --color-amber-100: #e6e9ed;
+  --color-amber-200: #d3d8de;
+  --color-amber-300: #c3cad2;
+  --color-amber-400: #a9b1bb;
+  --color-amber-500: #8c95a0;
+  --color-amber-600: #6d7682;
+  --color-amber-700: #535b66;
+  --color-amber-800: #3d444d;
+  --color-amber-900: #2b3037;
+  --color-amber-950: #1a1d21;
+
+  /* grigi neutri tendenti al carbonio al posto di "slate" */
+  --color-slate-50: #f6f7f8;
+  --color-slate-100: #eceef0;
+  --color-slate-200: #dcdfe3;
+  --color-slate-300: #c3c8ce;
+  --color-slate-400: #959ca5;
+  --color-slate-500: #6b727b;
+  --color-slate-600: #50565e;
+  --color-slate-700: #3b4047;
+  --color-slate-800: #282b30;
+  --color-slate-900: #1a1c1f;
+  --color-slate-950: #0f1012;
 }
 
-body { background: var(--color-pagina); color: #16202a; }
+body { background: var(--color-pagina); color: #1a1c1f; }
+
+/* Testata in fibra di carbonio, con filo d'acciaio e linea blu Bugatti */
+.testata-carbonio {
+  background-color: #17191c;
+  background-image:
+    linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 55%),
+    linear-gradient(45deg, #202327 25%, transparent 25%, transparent 75%, #202327 75%),
+    linear-gradient(45deg, #202327 25%, transparent 25%, transparent 75%, #202327 75%),
+    linear-gradient(-45deg, #131518 25%, transparent 25%, transparent 75%, #131518 75%);
+  background-size: 100% 100%, 8px 8px, 8px 8px, 8px 8px;
+  background-position: 0 0, 0 0, 4px 4px, 0 0;
+  border-bottom: 3px solid var(--color-primario);
+  box-shadow: inset 0 -4px 0 -3px var(--color-acciaio);
+}
+
+/* Superficie in acciaio satinato (pulsanti secondari, riquadri di evidenza) */
+.acciaio-satinato {
+  background-image: linear-gradient(180deg, #f1f3f5 0%, #d9dee3 100%);
+}
 
 .cifre { font-variant-numeric: tabular-nums; }
 
@@ -73,13 +113,14 @@ body { background: var(--color-pagina); color: #16202a; }
   user-select: none;
 }
 .filigrana-mg-bianca {
-  opacity: 0.10;
+  opacity: 0.008;
 }
 .filigrana-mg-colore {
   background-position: 55px 55px;
-  opacity: 0.025;
+  opacity: 0.008;
+  filter: grayscale(1);
 }
 img { -webkit-user-drag: none; }
 @media print {
-  .filigrana-mg { opacity: 0.08 !important; }
+  .filigrana-mg { opacity: 0.03 !important; }
 }

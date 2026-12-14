@@ -981,7 +981,7 @@ export default function App() {
       <div aria-hidden="true" className="filigrana-mg filigrana-mg-bianca" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}logo-bianco.png)` }} />
       <div aria-hidden="true" className="filigrana-mg filigrana-mg-colore" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}logo-filigrana.png)` }} />
       {/* Top Header */}
-      <header className="bg-primario text-white sticky top-0 z-30">
+      <header className="testata-carbonio text-white sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Logo MG" width={48} height={48} className="w-12 h-12 shrink-0 drop-shadow" />
@@ -989,7 +989,7 @@ export default function App() {
               <h1 className="text-lg font-bold tracking-tight flex items-center gap-1.5">
                 SpesaSmart
               </h1>
-              <p className="text-xs text-emerald-100 flex items-center gap-1">
+              <p className="text-xs text-slate-300 flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-amber-300" /> {posizione.etichetta} · raggio {raggioKm} km
               </p>
             </div>
@@ -1565,7 +1565,7 @@ export default function App() {
                 step="5"
                 value={minDisponibilita}
                 onChange={e => setMinDisponibilita(Number(e.target.value))}
-                className="w-full accent-[#0B5563] cursor-pointer h-2 bg-slate-200 rounded-lg"
+                className="w-full accent-[#1b4a8c] cursor-pointer h-2 bg-slate-200 rounded-lg"
               />
               <div className="flex justify-between text-xs text-slate-500 font-mono">
                 <span>0% (Tutti)</span>

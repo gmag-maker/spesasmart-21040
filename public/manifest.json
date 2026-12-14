@@ -4,8 +4,8 @@
   "description": "Confronta i prezzi dei negozi vicini e organizza il giro spesa",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0B5563",
-  "theme_color": "#0B5563",
+  "background_color": "#17191C",
+  "theme_color": "#17191C",
   "icons": [
     {
       "src": "icon-192.png",
