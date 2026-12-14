@@ -260,7 +260,7 @@ export async function cercaNegoziVicini(pos: Posizione, raggioKm: number): Promi
     const riconosciuta = riconosciInsegna(testo);
     // si tengono le insegne note (supermercati, discount, iper, casa e persona, grandi brico)
     // e i supermercati locali; vivai, fiorai, materiali edili, piccole ferramenta e negozi senza insegna nota no
-    if (!riconosciuta && !['supermarket', 'department_store'].includes(shop)) continue;
+    if (!riconosciuta && !(shop === 'supermarket' || (shop === 'department_store' && /\biper/i.test(testo)))) continue;
     if (!riconosciuta && !tag.name) continue;
 
     const insegna = riconosciuta?.insegna || tag.brand || tag.name;
