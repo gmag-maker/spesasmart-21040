@@ -28,7 +28,7 @@ export interface Posizione {
 }
 
 export const POSIZIONE_PREDEFINITA: Posizione = {
-  lat: 45.7369, lng: 8.8667, fonte: 'predefinita', etichetta: 'Gornate Olona (21040)', aggiornataIl: 0
+  lat: 45.7369, lng: 8.8667, fonte: 'predefinita', etichetta: 'CAP 21040', aggiornataIl: 0
 };
 
 // Le strade non sono in linea retta: fattore medio di correzione dalla distanza in linea d'aria
@@ -147,7 +147,7 @@ export function leggiGps(): Promise<Posizione> {
     navigator.geolocation.getCurrentPosition(
       p => resolve({
         lat: p.coords.latitude, lng: p.coords.longitude, fonte: 'gps',
-        etichetta: `GPS (±${Math.round(p.coords.accuracy)} m)`, aggiornataIl: Date.now()
+        etichetta: 'CAP non trovato', aggiornataIl: Date.now()
       }),
       e => reject(new Error(e.code === 1 ? 'Permesso posizione negato' : 'Posizione non disponibile')),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 5 * 60 * 1000 }
@@ -196,19 +196,23 @@ async function chiediOverpass(query: string): Promise<any> {
   throw ultimo instanceof Error ? ultimo : new Error('OpenStreetMap non raggiungibile');
 }
 
-// Nome del paese dalla posizione (OpenStreetMap Nominatim, gratuito): "Tradate (21049)"
+// CAP dalla posizione (OpenStreetMap Nominatim, gratuito): "CAP 21049"
 export async function nomeLuogo(pos: Posizione): Promise<string | null> {
   try {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=it&lat=${pos.lat}&lon=${pos.lng}`, { signal: ctrl.signal });
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=it&lat=${pos.lat}&lon=${pos.lng}`, { signal: ctrl.signal });
     clearTimeout(t);
     if (!r.ok) return null;
-    const a = (await r.json())?.address || {};
-    const paese = a.city || a.town || a.village || a.municipality || a.suburb;
-    if (!paese) return null;
-    return a.postcode ? `${paese} (${a.postcode})` : paese;
+    const cap = String((await r.json())?.address?.postcode || '').match(/\d{5}/)?.[0];
+    return cap ? `CAP ${cap}` : null;
   } catch { return null; }
+}
+
+// Etichetta salvata sul telefono con il vecchio formato ("Tradate (21049)"): resta solo il CAP
+export function soloCap(etichetta: string): string {
+  const cap = String(etichetta || '').match(/\b\d{5}\b/)?.[0];
+  return cap ? `CAP ${cap}` : 'CAP non trovato';
 }
 
 // Elenco dei negozi della zona scaricato ogni settimana da GitHub Actions (data/negozi-osm.json):
@@ -309,6 +313,7 @@ export function caricaPosizioneNegozi(): { pos: Posizione; negozi: Negozio[]; ra
     if (!s) return null;
     const d = JSON.parse(s);
     if (!d?.pos || !Array.isArray(d.negozi)) return null;
+    d.pos.etichetta = soloCap(d.pos.etichetta);
     // negozi tolti dall'app: spariscono anche dall'elenco salvato sul telefono
     d.negozi = d.negozi.filter((n: any) => !/tecnomat/i.test(`${n?.insegna || ''} ${n?.nome || ''}`));
     return d;

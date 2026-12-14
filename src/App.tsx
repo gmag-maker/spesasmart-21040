@@ -307,7 +307,7 @@ export default function App() {
       let pos: Posizione;
       try {
         pos = await leggiGps();
-        setStatoPosizione('Posizione trovata, cerco il nome del paese…');
+        setStatoPosizione('Posizione trovata, cerco il CAP…');
         const luogo = await nomeLuogo(pos);
         if (luogo) pos = { ...pos, etichetta: luogo };
       } catch (e: any) {
