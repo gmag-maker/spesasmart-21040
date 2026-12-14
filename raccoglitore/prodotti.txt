@@ -3,9 +3,16 @@
 # Le righe che iniziano con # sono ignorate.
 # Dall'app puoi copiare la lista corrente con il pulsante "Copia per il raccoglitore".
 latte intero parmalat
+latte fresco
+latte fresco intero
+latte fresco parzialmente scremato
+latte alta qualità
 spaghetti barilla
 passata di pomodoro mutti
 petto di pollo
+petto di pollo a fette
+fettine di pollo
+pollo petto intero
 olio extravergine di oliva
 mele golden
 caffè macinato lavazza
