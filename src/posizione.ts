@@ -134,9 +134,11 @@ const PREDEFINITI: Array<Omit<Negozio, 'distanza'>> = [
   { id: 'bennet_tradate', insegna: 'Bennet', nome: 'Bennet', categoria: 'ipermercato', comune: 'Tradate', indirizzo: 'Via F. Baracca, Tradate VA', lat: 45.7012, lng: 8.8954, verificato: false }
 ];
 
-export function negoziPredefiniti(pos: Posizione): Negozio[] {
+export function negoziPredefiniti(pos: Posizione, raggioKm = 1000): Negozio[] {
   return PREDEFINITI
     .map(n => ({ ...n, distanza: arrotonda(distanzaKm(pos.lat, pos.lng, n.lat, n.lng)) }))
+    // il raggio è in linea d'aria, come nella ricerca su OpenStreetMap
+    .filter(n => n.distanza / FATTORE_STRADA <= raggioKm)
     .sort((a, b) => a.distanza - b.distanza);
 }
 
@@ -165,26 +167,50 @@ const OVERPASS = [
 // supermercati, ipermercati, discount, drogherie / detersivi / casa e persona, bricolage e ferramenta
 const SHOP_REGEX = '^(supermarket|department_store|chemist|cosmetics|houseware|household|variety_store|drugstore|doityourself|hardware|paint|trade|garden_centre)$';
 
+async function unaRichiesta(url: string, query: string, ms: number): Promise<any> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(query), signal: ctrl.signal,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    // un server che blocca le richieste risponde 200 con {"error": ...} o con una pagina HTML
+    const j = await r.json().catch(() => null);
+    if (j && Array.isArray(j.elements)) return j;
+    throw new Error(j?.error || j?.remark || 'risposta non valida');
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// I server pubblici sono spesso sovraccarichi: si interrogano tutti insieme e vince il primo
+// che risponde; se falliscono tutti si riprova una volta dopo qualche secondo.
 async function chiediOverpass(query: string): Promise<any> {
   let ultimo: unknown = null;
-  for (const url of OVERPASS) {
+  for (let tentativo = 0; tentativo < 2; tentativo++) {
+    if (tentativo > 0) await new Promise(r => setTimeout(r, 3000));
     try {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 25000);
-      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(query), signal: ctrl.signal,
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
-      clearTimeout(t);
-      if (r.ok) {
-        // un server che blocca le richieste risponde 200 con {"error": ...}: si passa al successivo
-        const j = await r.json().catch(() => null);
-        if (j && Array.isArray(j.elements)) return j;
-        ultimo = new Error(j?.error || j?.remark || 'risposta non valida');
-        continue;
-      }
-      ultimo = new Error(`HTTP ${r.status}`);
-    } catch (e) { ultimo = e; }
+      return await Promise.any(OVERPASS.map(url => unaRichiesta(url, query, 30000)));
+    } catch (e: any) {
+      ultimo = e?.errors?.[e.errors.length - 1] || e;
+    }
   }
   throw ultimo instanceof Error ? ultimo : new Error('OpenStreetMap non raggiungibile');
+}
+
+// Nome del paese dalla posizione (OpenStreetMap Nominatim, gratuito): "Tradate (21049)"
+export async function nomeLuogo(pos: Posizione): Promise<string | null> {
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=it&lat=${pos.lat}&lon=${pos.lng}`, { signal: ctrl.signal });
+    clearTimeout(t);
+    if (!r.ok) return null;
+    const a = (await r.json())?.address || {};
+    const paese = a.city || a.town || a.village || a.municipality || a.suburb;
+    if (!paese) return null;
+    return a.postcode ? `${paese} (${a.postcode})` : paese;
+  } catch { return null; }
 }
 
 export async function cercaNegoziVicini(pos: Posizione, raggioKm: number): Promise<Negozio[]> {

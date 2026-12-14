@@ -42,6 +42,7 @@ import {
   negoziPredefiniti,
   leggiGps,
   cercaNegoziVicini,
+  nomeLuogo,
   piuViciniPerInsegna,
   salvaPosizioneNegozi,
   caricaPosizioneNegozi,
@@ -276,33 +277,58 @@ export default function App() {
   // un punto vendita per insegna (il più vicino): i prezzi del catalogo valgono per insegna
   const SUPERMARKETS_LIST = useMemo(() => piuViciniPerInsegna(negozi), [negozi]);
 
+  // negozi entro il raggio intorno a una posizione (OpenStreetMap; se non risponde, elenco della zona)
+  const cercaNegozi = async (pos: Posizione, raggio: number) => {
+    setStatoPosizione('Cerco supermercati, iper e negozi casa/persona su OpenStreetMap…');
+    try {
+      const trovati = await cercaNegoziVicini(pos, raggio);
+      if (trovati.length === 0) throw new Error(`nessun negozio entro ${raggio} km`);
+      setNegozi(trovati);
+      salvaPosizioneNegozi(pos, trovati, raggio);
+      const insegne = new Set(trovati.map(n => n.insegna)).size;
+      setStatoPosizione(`Trovati ${trovati.length} punti vendita (${insegne} insegne) entro ${raggio} km.`);
+    } catch (e: any) {
+      const predef = negoziPredefiniti(pos, raggio);
+      if (predef.length === 0) {
+        // lontano dalla zona 21040: si tiene l'ultimo elenco valido
+        setStatoPosizione(`OpenStreetMap non risponde (${e?.message || 'errore'}) e qui non ci sono negozi dell'elenco della zona 21040. Riprova tra qualche minuto.`);
+        return;
+      }
+      setNegozi(predef);
+      salvaPosizioneNegozi(pos, predef, raggio);
+      setStatoPosizione(`OpenStreetMap non risponde in questo momento (${e?.message || 'errore'}): uso i ${predef.length} negozi della zona 21040 entro ${raggio} km. Riprova più tardi con "Usa GPS".`);
+    }
+  };
+
   const usaPosizioneGps = async () => {
     setLoadingPosizione(true);
     setStatoPosizione('Rilevo la posizione…');
-    let pos: Posizione;
     try {
-      pos = await leggiGps();
-    } catch (e: any) {
-      setStatoPosizione(`${e?.message || 'GPS non disponibile'}: uso ${posizione.etichetta}.`);
-      pos = posizione;
-    }
-    setPosizione(pos);
-    setStatoPosizione('Cerco supermercati, iper e negozi casa/persona su OpenStreetMap…');
-    try {
-      const trovati = await cercaNegoziVicini(pos, raggioKm);
-      if (trovati.length === 0) throw new Error(`nessun negozio entro ${raggioKm} km`);
-      setNegozi(trovati);
-      salvaPosizioneNegozi(pos, trovati, raggioKm);
-      const insegne = new Set(trovati.map(n => n.insegna)).size;
-      setStatoPosizione(`Trovati ${trovati.length} punti vendita (${insegne} insegne) entro ${raggioKm} km.`);
-    } catch (e: any) {
-      const predef = negoziPredefiniti(pos);
-      setNegozi(predef);
-      salvaPosizioneNegozi(pos, predef, raggioKm);
-      setStatoPosizione(`OpenStreetMap non raggiungibile (${e?.message || 'errore'}): uso l'elenco predefinito della zona 21040.`);
+      let pos: Posizione;
+      try {
+        pos = await leggiGps();
+        setStatoPosizione('Posizione trovata, cerco il nome del paese…');
+        const luogo = await nomeLuogo(pos);
+        if (luogo) pos = { ...pos, etichetta: luogo };
+      } catch (e: any) {
+        const negato = /negato/i.test(e?.message || '');
+        setStatoPosizione(negato
+          ? `Permesso posizione negato: attiva la posizione per il browser nelle impostazioni del telefono. Intanto uso ${posizione.etichetta}.`
+          : `${e?.message || 'GPS non disponibile'}: uso ${posizione.etichetta}.`);
+        pos = posizione;
+        if (negato) return;
+      }
+      setPosizione(pos);
+      await cercaNegozi(pos, raggioKm);
     } finally {
       setLoadingPosizione(false);
     }
+  };
+
+  const cambiaRaggio = async (nuovo: number) => {
+    setRaggioKm(nuovo);
+    setLoadingPosizione(true);
+    try { await cercaNegozi(posizione, nuovo); } finally { setLoadingPosizione(false); }
   };
 
   const [articoli, setArticoli] = useState<Articolo[]>([
@@ -364,37 +390,10 @@ export default function App() {
   const [urlCatalogo, setUrlCatalogo] = useState<string>(() => urlCatalogoSalvato());
   const [offertaSearch, setOffertaSearch] = useState('');
   const [offertaFilterInsegna, setOffertaFilterInsegna] = useState('Tutte');
-  const [esitoAggiornamento, setEsitoAggiornamento] = useState<string>('');
 
-  // Ricarica il catalogo pubblicato dal raccoglitore (GitHub Actions: giro completo ogni mattina alle 6:30,
-  // giri rapidi dei volantini alle 10:40, 13:40, 16:40 e 19:40).
+  // Il catalogo pubblicato dal raccoglitore (GitHub Actions: giro completo ogni mattina alle 6:30,
+  // giri rapidi dei volantini alle 10:40, 13:40, 16:40 e 19:40) si scarica da solo: nessun pulsante.
   // I prezzi NON si raccolgono dal telefono: si scarica l'ultima raccolta disponibile.
-  const aggiornaCatalogo = async () => {
-    setLoadingCatalogo(true);
-    setCatalogoErrore('');
-    setEsitoAggiornamento('');
-    const prima = catalogo?.generatoIl || '';
-    try {
-      const r = await caricaCatalogo();
-      if (r.catalogo) {
-        setCatalogo(r.catalogo);
-        setCatalogoOrigine(r.origine);
-        const data = new Date(r.catalogo.generatoIl).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-        if (r.origine === 'copia salvata') {
-          setCatalogoErrore(`Connessione non riuscita (${r.errore || 'errore sconosciuto'}): uso la copia salvata sul telefono.`);
-        } else if (r.catalogo.generatoIl === prima) {
-          setEsitoAggiornamento(`Hai già i prezzi più recenti (raccolti il ${data}). La raccolta automatica gira ogni mattina alle 6:30 e poi ogni 3 ore fino a sera.`);
-        } else {
-          setEsitoAggiornamento(`Prezzi aggiornati: raccolta del ${data}.`);
-        }
-      } else {
-        setCatalogoErrore(r.errore || 'Impossibile scaricare il catalogo prezzi');
-      }
-    } finally {
-      setLoadingCatalogo(false);
-    }
-  };
-
   // Aggiornamento automatico: all'apertura, quando si torna nell'app (se l'ultimo controllo ha più di
   // 10 minuti) e ogni 30 minuti mentre l'app resta aperta. Scarica solo il catalogo già raccolto.
   const ultimoControlloCatalogo = useRef(0);
@@ -402,10 +401,14 @@ export default function App() {
     let attivo = true;
     const controlla = async () => {
       ultimoControlloCatalogo.current = Date.now();
-      const r = await caricaCatalogo();
+      setLoadingCatalogo(true);
+      const r = await caricaCatalogo().finally(() => { if (attivo) setLoadingCatalogo(false); });
       if (!attivo) return;
       if (r.catalogo) setCatalogo(prec => (prec && prec.generatoIl === r.catalogo!.generatoIl ? prec : r.catalogo));
       if (r.origine) setCatalogoOrigine(r.origine);
+      setCatalogoErrore(r.origine === 'copia salvata'
+        ? 'Senza connessione: uso i prezzi salvati sul telefono. Si aggiornano da soli appena torna la rete.'
+        : r.catalogo ? '' : (r.errore || 'Impossibile scaricare i prezzi: riprovo da solo.'));
     };
     controlla();
     const ogni30 = window.setInterval(() => { if (document.visibilityState === 'visible') controlla(); }, 30 * 60 * 1000);
@@ -1016,7 +1019,7 @@ export default function App() {
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <select value={raggioKm} onChange={e => setRaggioKm(Number(e.target.value))} className="text-sm bg-slate-50 border border-slate-200 rounded-xl px-2 py-2.5" title="Raggio di ricerca">
+              <select value={raggioKm} disabled={loadingPosizione} onChange={e => cambiaRaggio(Number(e.target.value))} className="text-sm bg-slate-50 border border-slate-200 rounded-xl px-2 py-2.5" title="Raggio di ricerca">
                 {[3, 5, 10, 15, 20].map(k => <option key={k} value={k}>{k} km</option>)}
               </select>
               <button onClick={usaPosizioneGps} disabled={loadingPosizione}
@@ -1033,10 +1036,10 @@ export default function App() {
         <div className="bg-white rounded-2xl p-5 border border-emerald-200 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div>
-              <span className="text-xs font-bold text-emerald-800">Passo 1</span>
+              <span className="text-xs font-bold text-emerald-800">Aggiornati in automatico</span>
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Database className="w-5 h-5 text-primario" />
-                Aggiorna prezzi e volantini
+                <Database className={`w-5 h-5 text-primario ${loadingCatalogo ? 'animate-pulse' : ''}`} />
+                Prezzi e volantini
               </h3>
             </div>
             <span className="text-xs text-slate-600 font-mono">
@@ -1045,20 +1048,7 @@ export default function App() {
           </div>
 
           <div className="space-y-3">
-            <button
-              onClick={aggiornaCatalogo}
-              disabled={loadingCatalogo}
-              className="w-full bg-primario hover:bg-primario-scuro disabled:opacity-70 text-white font-bold py-4 px-6 rounded-2xl transition flex items-center justify-center gap-2 text-sm min-h-[52px]"
-            >
-              <RefreshCw className={`w-5 h-5 text-amber-300 ${loadingCatalogo ? 'animate-spin' : ''}`} />
-              {loadingCatalogo ? 'Scarico gli ultimi prezzi…' : 'Ricarica prezzi raccolti'}
-            </button>
 
-            {esitoAggiornamento && !loadingCatalogo && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 font-semibold">
-                ✅ {esitoAggiornamento}
-              </div>
-            )}
 
             {catalogoErrore && (
               <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">
@@ -1084,7 +1074,7 @@ export default function App() {
                 </div>
               ) : (
                 <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 font-medium">
-                  ⚠️ Prezzi non ancora scaricati. Tocca "Ricarica prezzi raccolti" per scaricare l'ultima raccolta.
+                  {loadingCatalogo ? '⏳ Scarico gli ultimi prezzi raccolti…' : "⚠️ Prezzi non ancora scaricati: controlla la connessione, l'app riprova da sola."}
                 </div>
               )}
 
@@ -1095,7 +1085,7 @@ export default function App() {
                   return (
                     <div className="p-3 bg-amber-100 border border-amber-300 rounded-xl text-amber-950 font-bold text-xs flex items-center gap-2">
                       <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                      Prezzi raccolti {giorni < 2 ? 'più di un giorno' : `${Math.floor(giorni)} giorni`} fa: la raccolta automatica potrebbe non essere andata a buon fine. Tocca "Ricarica prezzi raccolti"; se il problema resta, controlla la scheda Actions su GitHub.
+                      Prezzi raccolti {giorni < 2 ? 'più di un giorno' : `${Math.floor(giorni)} giorni`} fa: la raccolta automatica potrebbe non essere andata a buon fine: controlla la scheda Actions su GitHub.
                     </div>
                   );
                 }
@@ -1103,7 +1093,7 @@ export default function App() {
               })()}
             </div>
 
-            {(mostraImpostazioniCatalogo || loadingCatalogo) && (
+            {mostraImpostazioniCatalogo && (
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
                 <div className="font-bold text-slate-800 flex items-center justify-between">
                   <span>Stato per insegna ({SUPERMARKETS_LIST.length} vicine):</span>
