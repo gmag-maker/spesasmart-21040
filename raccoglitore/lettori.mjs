@@ -351,6 +351,9 @@ export function prodottiDaTestoPdf(elementi) {
       const descr = iMinuscola < 0 ? [] : pulito.slice(iMinuscola);
       // via i resti della promozione precedente ("SU 1 PEZZO*") e gli "AD ESEMPIO:" davanti al nome
       const nome = nomeParti.join(' ').replace(/\s+/g, ' ').replace(PREFISSI_PROMO, '').trim();
+      // nel PDF vero "SCONTO DI" può arrivare dopo la descrizione o staccato dal resto (catalogo 14/12 13:19:
+      // "MARTINI, rosso o bianco, 1 litro SCONTO DI" a 1 €): nessun prodotto si chiama "sconto"
+      if (/\bsconto\b/i.test(pulito.join(" "))) { testo = []; prezzi = []; return; }
       if (nome && /[A-Za-zÀ-ÿ]{3}/.test(nome)) {
         const descrizione = descr.join(' ').replace(/\s*,\s*$/, '').replace(/\s+/g, ' ').trim();
         const prezzo = Math.min(...prezzi);

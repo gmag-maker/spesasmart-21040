@@ -187,9 +187,10 @@ export function daJson(data, limite = 3000) {
   const out = daJsonGrezzo(data, limite);
   // prezzi in centesimi (es. 399 = 3,99 €): tutti interi e mediana alta
   const prezzi = out.map(p => p.prezzo).filter(Boolean);
-  if (prezzi.length >= 3 && prezzi.every(v => Number.isInteger(v))) {
+  // risposte con 1-2 prodotti (Aldi, 14/12: "Gnocchi di patate 149", "Succo mela e banana 165"): interi da 50 in su
+  if (prezzi.length >= 1 && prezzi.every(v => Number.isInteger(v))) {
     const ord = [...prezzi].sort((a, b) => a - b);
-    if (ord[Math.floor(ord.length / 2)] >= 50) {
+    if (prezzi.length >= 3 ? ord[Math.floor(ord.length / 2)] >= 50 : ord[0] >= 50) {
       for (const p of out) {
         p.prezzo = round2(p.prezzo / 100);
         if (p.prezzoPieno) p.prezzoPieno = round2(p.prezzoPieno / 100);

@@ -108,3 +108,9 @@ test('Aldi: la riga "(1,50 €/1 kg)" non è il formato', () => {
   assert.equal(p.formato, '500 g');
   assert.deepEqual([p.prezzoUnitario, p.unitaPrezzoUnitario], [1.5, '€/kg']);
 });
+
+test('Aldi: risposte con 1-2 prodotti in centesimi', () => {
+  const p = daJson({ prodotti: [{ name: 'Gnocchi di patate', price: 149 }, { name: 'Succo alla mela e banana', price: 165 }] });
+  assert.deepEqual(p.map(x => x.prezzo).sort(), [1.49, 1.65]);
+  assert.equal(daJson({ prodotti: [{ name: 'Utensili', price: 2 }] })[0].prezzo, 2);
+});

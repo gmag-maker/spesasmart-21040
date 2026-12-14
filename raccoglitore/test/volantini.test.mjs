@@ -111,3 +111,10 @@ test('Esselunga: gli sconti in euro non diventano prezzi', () => {
   assert.equal(p[1].inOfferta, true);
   assert.equal(p[2].prezzo, 2.99);
 });
+
+// catalogo del 14/12 13:19: "SCONTO DI" in coda alla descrizione e promozioni sul carrello
+test('Esselunga: "SCONTO DI" in qualsiasi punto scarta la riga', () => {
+  const testo = 'MARTINI | rosso o bianco, 1 litro SCONTO DI | € | 1,00 | A CAPODANNO SCONTO DI | € | 1,00 | DI SCONTO SU 75 €, Ordina subito | € | 7,90 | PERONI | 6x33 cl | € | 2,99';
+  const p = prodottiDaTestoPdf(testo.split(' | '));
+  assert.deepEqual(p.map(x => x.nome), ['PERONI, 6x33 cl']);
+});
