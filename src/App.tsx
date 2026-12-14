@@ -50,7 +50,6 @@ import {
   ETICHETTA_CATEGORIA
 } from './posizione';
 import { ottimizzaPercorso, type TabellaPrezzi } from './percorso';
-import LettoreOcr from './LettoreOcr';
 import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
 import type { ProdottoCatalogo } from './catalogo';
 import {
@@ -1150,119 +1149,6 @@ export default function App() {
             )}
           </div>
         </div>
-
-        {/* Sezione Espandibile: Offerte volantino di oggi */}
-        {catalogo && catalogo.prodotti.filter(p => p.inOfferta && isOffertaValidaOggi(p.validoFino)).length > 0 && (
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-4">
-            <details className="group">
-              <summary className="flex items-center justify-between cursor-pointer font-bold text-slate-900 text-sm list-none select-none">
-                <span className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-amber-500" />
-                  Offerte volantino di oggi ({catalogo.prodotti.filter(p => p.inOfferta && isOffertaValidaOggi(p.validoFino)).length})
-                </span>
-                <span className="text-xs text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-xl font-semibold border border-emerald-200 group-open:bg-emerald-100 transition">
-                  Visualizza elenco offerte
-                </span>
-              </summary>
-              <div className="pt-4 space-y-3 border-t border-slate-100 mt-3">
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="text"
-                    placeholder="Cerca offerta..."
-                    value={offertaSearch}
-                    onChange={e => setOffertaSearch(e.target.value)}
-                    className="flex-1 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
-                  />
-                  <select
-                    value={offertaFilterInsegna}
-                    onChange={e => setOffertaFilterInsegna(e.target.value)}
-                    className="text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
-                  >
-                    <option value="Tutte">Tutte le insegne</option>
-                    {SUPERMARKETS_LIST.map(st => (
-                      <option key={st.id} value={st.insegna}>{st.insegna}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {(() => {
-                  const offerteValide = catalogo.prodotti
-                    .filter(p => {
-                      if (!p.inOfferta || !isOffertaValidaOggi(p.validoFino) || isPrezzoAnomalo(p.prezzo, p.formato)) return false;
-                      const matchSearch = p.nome.toLowerCase().includes(offertaSearch.toLowerCase()) || (p.marca && p.marca.toLowerCase().includes(offertaSearch.toLowerCase()));
-                      const matchIns = offertaFilterInsegna === 'Tutte' || p.insegna === offertaFilterInsegna;
-                      return matchSearch && matchIns;
-                    })
-                    .sort((a, b) => calcolaSconto(b.prezzo, b.prezzoPieno) - calcolaSconto(a.prezzo, a.prezzoPieno));
-
-                  if (offerteValide.length === 0) {
-                    return <div className="text-xs text-slate-500 text-center py-4">Nessuna offerta trovata con i filtri selezionati.</div>;
-                  }
-
-                  return (
-                    <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
-                      {offerteValide.map((off, idx) => {
-                        const sconto = calcolaSconto(off.prezzo, off.prezzoPieno);
-                        return (
-                          <div key={idx} className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
-                            <div>
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-xs font-bold bg-primario text-white px-2 py-0.5 rounded">{off.insegna}</span>
-                                <h5 className="font-bold text-sm text-slate-900">{off.nome}</h5>
-                                {sconto > 0 && (
-                                  <span className="text-xs bg-amber-100 text-amber-900 font-extrabold cifre px-2 py-0.5 rounded-full">
-                                    -{sconto}%
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-xs text-slate-600 mt-0.5 flex items-center gap-2 flex-wrap">
-                                <span>{off.marca || ''} {off.formato ? `(${off.formato})` : '(formato n.d.)'}</span>
-                                {off.prezzoUnitario && off.formato && <span>• € {off.prezzoUnitario.toFixed(2)} /{off.unitaPrezzoUnitario || 'kg'}</span>}
-                                {off.validoFino ? <span>• OFFERTA fino al {new Date(off.validoFino).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}</span> : <span>• validità n.d.</span>}
-                                {off.url && (
-                                  <a 
-                                    href={off.url} 
-                                    target="_blank" 
-                                    rel="noopener noreferrer" 
-                                    className="text-xs text-emerald-700 underline hover:text-emerald-900 font-semibold ml-1"
-                                  >
-                                    [fonte]
-                                  </a>
-                                )}
-                              </div>
-                            </div>
-                            <div className="text-right shrink-0">
-                              <div className="text-sm font-extrabold cifre text-primario">€ {off.prezzo.toFixed(2)}</div>
-                              {off.prezzoPieno && off.prezzoPieno > off.prezzo && (
-                                <div className="text-xs text-slate-500 line-through">€ {off.prezzoPieno.toFixed(2)}</div>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
-              </div>
-            </details>
-          </div>
-        )}
-
-        {/* Lettore OCR dei volantini: negozi entro il raggio dalla posizione GPS */}
-        <LettoreOcr
-          negozi={SUPERMARKETS_LIST}
-          raggioKm={raggioKm}
-          etichettaPosizione={posizione.etichetta}
-          prodottiAutomatici={prodottiAutomaticiPerInsegna}
-          prezziOcr={prezziOcr}
-          linkVolantino={n => linkVolantino(n.insegna, n.comune)}
-          onAggiungi={nuovi => setPrezziOcr(v => {
-            const chiave = (p: ProdottoCatalogo) => `${p.insegna}|${p.nome.toLowerCase()}`;
-            const nuoveChiavi = new Set(nuovi.map(chiave));
-            return [...v.filter(p => !nuoveChiavi.has(chiave(p))), ...nuovi];
-          })}
-          onRimuovi={ins => setPrezziOcr(v => v.filter(p => p.insegna !== ins))}
-        />
 
         {/* Sample Lists quick loader */}
         <div className="bg-white rounded-2xl p-4 border border-emerald-100 flex flex-wrap items-center justify-between gap-3">
