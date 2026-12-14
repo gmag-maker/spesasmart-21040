@@ -58,6 +58,7 @@ test('Unes: prodotti della lista del volantino', () => {
   assert.equal(p[1].formato, null);
   assert.equal(p[2].inOfferta, false);
   assert.equal(p[2].prezzo, 3.78);
+  assert.equal(p[2].formato, null); // "1 g" = peso non indicato, non 1 grammo
 });
 
 // Pagina del negozio Esselunga (struttura del 13/12/2026)

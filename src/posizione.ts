@@ -1,7 +1,7 @@
 // Posizione GPS e negozi vicini: tutto gratuito, senza chiavi API.
 // - posizione: navigator.geolocation del browser
 // - negozi: OpenStreetMap tramite Overpass API (servizio pubblico gratuito)
-// Se il GPS è negato o Overpass non risponde si usa l'elenco predefinito della zona 21040.
+// Se il GPS è negato o Overpass non risponde si usa l'elenco predefinito della zona (riferimento CAP 21043).
 
 export type CategoriaNegozio = 'supermercato' | 'ipermercato' | 'discount' | 'casa_persona' | 'bricolage';
 
@@ -27,9 +27,16 @@ export interface Posizione {
   aggiornataIl: number;
 }
 
+// Riferimento: Castiglione Olona (CAP 21043)
 export const POSIZIONE_PREDEFINITA: Posizione = {
-  lat: 45.7369, lng: 8.8667, fonte: 'predefinita', etichetta: 'CAP 21040', aggiornataIl: 0
+  lat: 45.7530, lng: 8.8720, fonte: 'predefinita', etichetta: 'CAP 21043', aggiornataIl: 0
 };
+
+// Negozi tolti dall'app su richiesta (non servono per la spesa)
+const NEGOZI_ESCLUSI = /tecnomat|\baumai\b|\bitineri\b/i;
+export function negozioEscluso(testo: string): boolean {
+  return NEGOZI_ESCLUSI.test(String(testo || ''));
+}
 
 // Le strade non sono in linea retta: fattore medio di correzione dalla distanza in linea d'aria
 const FATTORE_STRADA = 1.3;
@@ -259,6 +266,7 @@ export async function cercaNegoziVicini(pos: Posizione, raggioKm: number): Promi
     if (lat == null || lng == null) continue;
     const testo = `${tag.brand || ''} ${tag.name || ''}`.trim();
     const shop = String(tag.shop || '');
+    if (negozioEscluso(testo)) continue;
     const riconosciuta = riconosciInsegna(testo);
     // si tengono le insegne note (supermercati, discount, iper, casa e persona, grandi brico)
     // e i supermercati locali; vivai, fiorai, materiali edili, piccole ferramenta e negozi senza insegna nota no
@@ -313,9 +321,11 @@ export function caricaPosizioneNegozi(): { pos: Posizione; negozi: Negozio[]; ra
     if (!s) return null;
     const d = JSON.parse(s);
     if (!d?.pos || !Array.isArray(d.negozi)) return null;
+    // vecchia posizione predefinita (CAP 21040): si riparte dal nuovo riferimento CAP 21043
+    if (d.pos.fonte === 'predefinita' && !/21043/.test(String(d.pos.etichetta || ''))) return null;
     d.pos.etichetta = soloCap(d.pos.etichetta);
     // negozi tolti dall'app: spariscono anche dall'elenco salvato sul telefono
-    d.negozi = d.negozi.filter((n: any) => !/tecnomat/i.test(`${n?.insegna || ''} ${n?.nome || ''}`));
+    d.negozi = d.negozi.filter((n: any) => !negozioEscluso(`${n?.insegna || ''} ${n?.nome || ''}`));
     return d;
   } catch { return null; }
 }

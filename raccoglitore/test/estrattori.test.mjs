@@ -95,3 +95,14 @@ test('Lidl: la riga "1 kg (sgocc.) = 9.52 €" non è il formato', () => {
   assert.equal(p.formato, '104 g');
   assert.deepEqual([p.prezzoUnitario, p.unitaPrezzoUnitario], [9.52, '€/kg']);
 });
+
+test('Aldi: la riga "(1,50 €/1 kg)" non è il formato', () => {
+  const testo = 'I COLORI DEL SAPORE Spaghetti trafilati al bronzo 500 g 0,75 € IVA incl. (1,50 €/1 kg)';
+  assert.equal(parseFormato(testo).testo, '500 g');
+  assert.equal(parseFormato('Gnocchi di patate 500 g (1,98 €/1 kg)').testo, '500 g');
+  assert.equal(parseFormato('Cosce di pollo 1 kg (4,72 €/1 kg)').testo, '1 kg');
+  const [p] = completa([{ nome: 'Spaghetti trafilati al bronzo', prezzo: 0.75, formato: testo, origine: 'dom' }],
+    { insegna: 'Aldi', rilevatoIl: '2026-12-14T00:00:00Z' });
+  assert.equal(p.formato, '500 g');
+  assert.deepEqual([p.prezzoUnitario, p.unitaPrezzoUnitario], [1.5, '€/kg']);
+});

@@ -290,13 +290,13 @@ export default function App() {
     } catch (e: any) {
       const predef = negoziPredefiniti(pos, raggio);
       if (predef.length === 0) {
-        // lontano dalla zona 21040: si tiene l'ultimo elenco valido
-        setStatoPosizione(`OpenStreetMap non risponde (${e?.message || 'errore'}) e qui non ci sono negozi dell'elenco della zona 21040. Riprova tra qualche minuto.`);
+        // lontano dalla zona di riferimento: si tiene l'ultimo elenco valido
+        setStatoPosizione(`OpenStreetMap non risponde (${e?.message || 'errore'}) e qui non ci sono negozi dell'elenco della zona. Riprova tra qualche minuto.`);
         return;
       }
       setNegozi(predef);
       salvaPosizioneNegozi(pos, predef, raggio);
-      setStatoPosizione(`OpenStreetMap non risponde in questo momento (${e?.message || 'errore'}): uso i ${predef.length} negozi della zona 21040 entro ${raggio} km. Riprova più tardi con "Usa GPS".`);
+      setStatoPosizione(`OpenStreetMap non risponde in questo momento (${e?.message || 'errore'}): uso i ${predef.length} negozi della zona entro ${raggio} km. Riprova più tardi con "Usa GPS".`);
     }
   };
 

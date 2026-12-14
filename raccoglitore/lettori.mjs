@@ -219,6 +219,9 @@ function formatoPeso(peso, unita) {
   const u = String(unita || '').toLowerCase();
   if (!q || !isFinite(q)) return null;
   const n = Math.round(q * 1000) / 1000;
+  // Unes: frutta, verdura e banco a peso arrivano come "1 g" (peso non indicato): formato sconosciuto,
+  // altrimenti il prezzo al kg diventa mille volte più alto (Finocchi 0,68 € → 680 €/kg)
+  if ((u === 'g' || u === 'gr' || u === 'ml') && n < 5) return null;
   if (u === 'g' || u === 'gr') return n >= 1000 && n % 1000 === 0 ? `${n / 1000} kg` : `${n} g`;
   if (u === 'ml') return n >= 1000 && n % 1000 === 0 ? `${n / 1000} l` : `${n} ml`;
   if (u === 'kg' || u === 'l' || u === 'cl' || u === 'pz') return `${n} ${u}`;
