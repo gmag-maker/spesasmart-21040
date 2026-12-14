@@ -277,9 +277,7 @@ export default function App() {
   const [statoPosizione, setStatoPosizione] = useState<string>('');
   const [loadingPosizione, setLoadingPosizione] = useState(false);
   const [costoKm, setCostoKm] = useState<number>(() => Number(localStorage.getItem('spesasmart_costo_km')) || 0.25);
-  const [maxNegozi, setMaxNegozi] = useState<number>(() => Number(localStorage.getItem('spesasmart_max_negozi')) || 3);
   useEffect(() => { localStorage.setItem('spesasmart_costo_km', String(costoKm)); }, [costoKm]);
-  useEffect(() => { localStorage.setItem('spesasmart_max_negozi', String(maxNegozi)); }, [maxNegozi]);
 
   // un punto vendita per insegna (il più vicino): i prezzi del catalogo valgono per insegna
   const SUPERMARKETS_LIST = useMemo(() => piuViciniPerInsegna(negozi), [negozi]);
@@ -364,7 +362,6 @@ export default function App() {
   const [insegneNonVerificate, setInsegneNonVerificate] = useState<string[]>([]);
   const [ultimaAggiornamento, setUltimaAggiornamento] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'unico' | 'misto' | 'dettaglio'>('unico');
-  const [minDisponibilita, setMinDisponibilita] = useState<number>(50);
   const [showFontiSection, setShowFontiSection] = useState(false);
 
   const [manualPrices, setManualPrices] = useState<Record<string, { prezzo: number; inOfferta: boolean; timestamp: number }>>(() => {
@@ -901,7 +898,7 @@ export default function App() {
       });
       setConfronti(newConfronti);
       setUltimaAggiornamento(new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }));
-      setActiveTab('unico');
+      setActiveTab('misto');
       setLoadingCompare(false);
     }, 200);
   };
@@ -977,13 +974,9 @@ export default function App() {
       };
     });
 
-    const sogliaMinima = Math.ceil(articoli.length * (minDisponibilita / 100));
-    // se nessun negozio raggiunge la soglia si mostrano comunque quelli con almeno un prezzo;
     // i negozi senza prezzi restano in fondo e non possono mai risultare "migliore scelta"
     const tutti = Object.values(mapInsegna);
-    const conPrezzi = tutti.filter(item => item.trovati > 0);
-    const sopraSoglia = conPrezzi.filter(item => item.trovati >= sogliaMinima);
-    const list = [...(sopraSoglia.length ? sopraSoglia : conPrezzi), ...tutti.filter(item => item.trovati === 0)];
+    const list = [...tutti.filter(item => item.trovati > 0), ...tutti.filter(item => item.trovati === 0)];
 
     list.sort((a, b) => {
       if (a.trovati === 0 && b.trovati > 0) return 1;
@@ -1002,7 +995,7 @@ export default function App() {
     });
 
     return list;
-  }, [confronti, articoli, minDisponibilita]);
+  }, [confronti, articoli]);
 
   // Giro spesa ottimale: quali negozi, in che ordine, cosa comprare dove (spesa + costo spostamenti)
   const percorso = useMemo(() => {
@@ -1013,8 +1006,12 @@ export default function App() {
       const p = c.prezzo_offerta != null ? c.prezzo_offerta : c.prezzo_standard;
       (prezzi[c.articolo_id] ||= {})[c.insegna] = p;
     });
-    return ottimizzaPercorso(articoli, negozi, prezzi, posizione, { maxNegozi, costoKm });
-  }, [confronti, articoli, negozi, posizione, maxNegozi, costoKm]);
+    // migliore combinazione tra 2 o 3 negozi (il negozio unico resta come riferimento)
+    return ottimizzaPercorso(articoli, negozi, prezzi, posizione, { maxNegozi: 3, minNegozi: 2, costoKm });
+  }, [confronti, articoli, negozi, posizione, costoKm]);
+  // giro mostrato nella checklist: il migliore, oppure quello toccato nella tabella
+  const [giroScelto, setGiroScelto] = useState<number | null>(null);
+  useEffect(() => { setGiroScelto(null); }, [percorso]);
 
   // Export CSV function
   const esportaCSV = () => {
@@ -1568,30 +1565,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Range Slider for Availability */}
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                <span>Disponibilità minima richiesta rispetto alla lista:</span>
-                <span className="bg-primario text-amber-300 px-2.5 py-1 rounded-xl font-mono text-xs">
-                  {minDisponibilita}% ({Math.ceil(articoli.length * (minDisponibilita / 100))} di {articoli.length} articoli)
-                </span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="100"
-                step="5"
-                value={minDisponibilita}
-                onChange={e => setMinDisponibilita(Number(e.target.value))}
-                className="w-full accent-[#0A365C] cursor-pointer h-2 bg-slate-200 rounded-lg"
-              />
-              <div className="flex justify-between text-xs text-slate-500 font-mono">
-                <span>0% (Tutti)</span>
-                <span>50%</span>
-                <span>100% (Completa)</span>
-              </div>
-            </div>
-
             {/* Results Navigation Tabs */}
             <div className="flex bg-slate-100 p-1 rounded-2xl w-full">
               <button
@@ -1973,12 +1946,10 @@ export default function App() {
             {activeTab === 'misto' && (
               <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-2 text-xs">
-                  <label className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col gap-1">
-                    <span className="font-semibold text-slate-600">Negozi al massimo</span>
-                    <select value={maxNegozi} onChange={e => setMaxNegozi(Number(e.target.value))} className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-sm">
-                      {[1, 2, 3, 4].map(n => <option key={n} value={n}>{n}</option>)}
-                    </select>
-                  </label>
+                  <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col gap-1 justify-center">
+                    <span className="font-semibold text-slate-600">Combinazione</span>
+                    <span className="text-sm font-bold text-slate-800">2 o 3 negozi, la migliore</span>
+                  </div>
                   <label className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col gap-1">
                     <span className="font-semibold text-slate-600">Costo auto (€/km)</span>
                     <input type="number" min="0" step="0.05" value={costoKm} onChange={e => setCostoKm(Math.max(0, Number(e.target.value) || 0))} className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-sm" />
@@ -1990,14 +1961,20 @@ export default function App() {
                     Nessun prezzo disponibile per calcolare il giro: aggiorna il database prezzi o inserisci qualche prezzo a mano.
                   </div>
                 ) : (() => {
-                  const m = percorso.migliore;
-                  const unico = percorso.perNumeroNegozi[0];
+                  const migliore = percorso.migliore;
+                  const m = (giroScelto != null && percorso.perNumeroNegozi[giroScelto]) || migliore;
+                  const unico = percorso.perNumeroNegozi.find(p => p.tappe.length === 1);
+                  const soloUno = migliore.tappe.length === 1;
                   return (
                     <>
                       <div className="bg-green-50 border-2 border-green-700 rounded-2xl p-4 space-y-2">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div>
-                            <span className="text-xs font-bold text-green-800">Giro più conveniente</span>
+                            <span className="text-xs font-bold text-green-800">
+                              {m !== migliore ? `Giro con ${m.tappe.length} ${m.tappe.length === 1 ? 'negozio' : 'negozi'} (scelto da te)`
+                                : soloUno ? 'Basta un negozio: ha i prezzi più bassi di tutto'
+                                : `Migliore combinazione: ${m.tappe.length} negozi`}
+                            </span>
                             <h4 className="text-lg font-extrabold cifre text-green-950">
                               {m.tappe.map(t => t.negozio.insegna).join(' → ')}
                             </h4>
@@ -2007,9 +1984,14 @@ export default function App() {
                           </div>
                           <div className="text-right">
                             <div className="text-4xl font-bold cifre text-slate-900">€ {m.totale.toFixed(2)}</div>
-                            {unico && unico !== m && unico.totale > m.totale && (
+                            {unico && unico !== m && unico.trovati <= m.trovati && unico.totale > m.totale && (
                               <span className="text-xs bg-green-700 text-white px-2.5 py-1 rounded-full font-bold">
                                 € {(unico.totale - m.totale).toFixed(2)} in meno di un solo negozio
+                              </span>
+                            )}
+                            {unico && unico !== m && unico.trovati < m.trovati && (
+                              <span className="text-xs bg-green-700 text-white px-2.5 py-1 rounded-full font-bold">
+                                {m.trovati - unico.trovati} {m.trovati - unico.trovati === 1 ? 'articolo' : 'articoli'} in più di un solo negozio
                               </span>
                             )}
                           </div>
@@ -2018,6 +2000,12 @@ export default function App() {
                           className="inline-flex items-center gap-1.5 bg-primario text-white text-xs font-bold px-3 py-2 rounded-xl">
                           <Navigation className="w-3.5 h-3.5 text-amber-300" /> Apri il percorso in Google Maps
                         </a>
+                        {unico && unico !== m && unico.trovati >= m.trovati && unico.totale < m.totale && (
+                          <p className="text-xs text-slate-700">
+                            Nota: comprando tutto da {unico.tappe[0].negozio.insegna} spenderesti € {(m.totale - unico.totale).toFixed(2).replace('.', ',')} in meno,
+                            contando anche i km (spesa € {unico.spesa.toFixed(2).replace('.', ',')}). Con il costo auto a 0 conta solo la spesa.
+                          </p>
+                        )}
                         {m.mancanti.length > 0 && (
                           <p className="text-xs text-red-700 font-semibold">
                             Senza prezzo in questi negozi: {m.mancanti.map(a => a.prodotto).join(', ')}
@@ -2027,6 +2015,7 @@ export default function App() {
 
                       {percorso.perNumeroNegozi.length > 1 && (
                         <div className="overflow-x-auto">
+                          <p className="text-xs text-slate-600 mb-1">Confronto: tocca una riga per vedere quel giro nella checklist.</p>
                           <table className="w-full text-xs">
                             <thead>
                               <tr className="text-slate-600 text-left">
@@ -2035,8 +2024,14 @@ export default function App() {
                             </thead>
                             <tbody>
                               {percorso.perNumeroNegozi.map((p, i) => (
-                                <tr key={i} className={`border-t border-slate-100 ${p === m ? 'font-bold text-primario' : 'text-slate-700'}`}>
-                                  <td className="py-1.5 pr-2">{p.tappe.map(t => t.negozio.insegna).join(' + ')}</td>
+                                <tr key={i} onClick={() => setGiroScelto(p === migliore ? null : i)}
+                                  className={`border-t border-slate-100 cursor-pointer hover:bg-slate-50 ${p === m ? 'font-bold text-primario' : 'text-slate-700'}`}>
+                                  <td className="py-2 pr-2">
+                                    <span className="block text-slate-500 font-normal">
+                                      {p.tappe.length === 1 ? '1 negozio' : `${p.tappe.length} negozi`}{p === migliore ? ' · migliore' : ''}
+                                    </span>
+                                    {p.tappe.map(t => t.negozio.insegna).join(' + ')}
+                                  </td>
                                   <td className="pr-2">€ {p.spesa.toFixed(2)}</td>
                                   <td className="pr-2">{p.km}</td>
                                   <td className="pr-2">€ {p.totale.toFixed(2)}</td>

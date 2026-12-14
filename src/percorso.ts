@@ -31,6 +31,7 @@ export interface PianoSpesa {
 // sono Mr. Wolf: risolvo problemi
 export interface OpzioniPercorso {
   maxNegozi: number;         // 1–4
+  minNegozi?: number;        // il "migliore" si sceglie tra i giri con almeno questi negozi (se esistono)
   costoKm: number;           // €/km (carburante + usura); 0 = ignora gli spostamenti
   maxCandidati?: number;     // negozi considerati (prestazioni)
 }
@@ -132,6 +133,13 @@ function punteggio(p: PianoSpesa, penalitaMancanti: Record<string, number>): num
   return p.totale + p.mancanti.reduce((s, a) => s + (penalitaMancanti[a.id] ?? 5) * a.confezioni + 1, 0);
 }
 
+// prima chi trova più articoli, poi chi costa meno (spesa + viaggio + penalità)
+function meglio(a: PianoSpesa, b: PianoSpesa | null, penalita: Record<string, number>): boolean {
+  if (!b) return true;
+  if (a.trovati !== b.trovati) return a.trovati > b.trovati;
+  return punteggio(a, penalita) < punteggio(b, penalita);
+}
+
 export interface RisultatoPercorso {
   migliore: PianoSpesa | null;
   perNumeroNegozi: PianoSpesa[];   // il miglior piano con 1, 2, 3… negozi
@@ -166,6 +174,7 @@ export function ottimizzaPercorso(
 
   const perNumeroNegozi: PianoSpesa[] = [];
   let migliore: PianoSpesa | null = null;
+  const minK = Math.max(1, opz.minNegozi ?? 1);
   const maxK = Math.max(1, Math.min(4, opz.maxNegozi, candidati.length));
 
   for (let k = 1; k <= maxK; k++) {
@@ -175,12 +184,15 @@ export function ottimizzaPercorso(
       if (new Set(insieme.map(n => n.insegna)).size < insieme.length) continue;
       const piano = valutaInsieme(insieme, articoli, prezzi, origine, opz);
       if (!piano) continue;
-      if (!miglioreK || punteggio(piano, penalita) < punteggio(miglioreK, penalita)) miglioreK = piano;
+      if (meglio(piano, miglioreK, penalita)) miglioreK = piano;
     }
-    if (miglioreK) {
-      perNumeroNegozi.push(miglioreK);
-      if (!migliore || punteggio(miglioreK, penalita) < punteggio(migliore, penalita)) migliore = miglioreK;
-    }
+    if (miglioreK) perNumeroNegozi.push(miglioreK);
+  }
+  // il migliore tra i giri con almeno minK negozi; se non ce ne sono (un negozio ha già i prezzi più bassi
+  // di tutto) il migliore in assoluto
+  const ammessi = perNumeroNegozi.filter(p => p.tappe.length >= minK);
+  for (const p of (ammessi.length ? ammessi : perNumeroNegozi)) {
+    if (meglio(p, migliore, penalita)) migliore = p;
   }
   return { migliore, perNumeroNegozi };
 }
