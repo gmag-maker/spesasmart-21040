@@ -164,8 +164,8 @@ const OVERPASS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
 ];
 
-// supermercati, ipermercati, discount, drogherie / detersivi / casa e persona, bricolage e ferramenta
-const SHOP_REGEX = '^(supermarket|department_store|chemist|cosmetics|houseware|household|variety_store|drugstore|doityourself|hardware|paint|trade|garden_centre)$';
+// supermercati, ipermercati, discount, drogherie / detersivi / casa e persona, grandi brico
+const SHOP_REGEX = '^(supermarket|department_store|chemist|cosmetics|houseware|household|variety_store|drugstore|doityourself|hardware)$';
 
 async function unaRichiesta(url: string, query: string, ms: number): Promise<any> {
   const ctrl = new AbortController();
@@ -258,8 +258,9 @@ export async function cercaNegoziVicini(pos: Posizione, raggioKm: number): Promi
     const testo = `${tag.brand || ''} ${tag.name || ''}`.trim();
     const shop = String(tag.shop || '');
     const riconosciuta = riconosciInsegna(testo);
-    // farmacie/profumerie senza insegna nota: di solito non convenienti, si escludono
-    if (!riconosciuta && ['chemist', 'cosmetics'].includes(shop) && !tag.brand) continue;
+    // si tengono le insegne note (supermercati, discount, iper, casa e persona, grandi brico)
+    // e i supermercati locali; vivai, fiorai, materiali edili, piccole ferramenta e negozi senza insegna nota no
+    if (!riconosciuta && !['supermarket', 'department_store'].includes(shop)) continue;
     if (!riconosciuta && !tag.name) continue;
 
     const insegna = riconosciuta?.insegna || tag.brand || tag.name;

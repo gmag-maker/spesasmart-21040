@@ -11,7 +11,7 @@ const QUI = dirname(fileURLToPath(import.meta.url));
 const USCITA = join(QUI, '..', 'data', 'negozi-osm.json');
 
 // stesso filtro dell'app (src/posizione.ts)
-const SHOP = '^(supermarket|department_store|chemist|cosmetics|houseware|household|variety_store|drugstore|doityourself|hardware|paint|trade|garden_centre)$';
+const SHOP = '^(supermarket|department_store|chemist|cosmetics|houseware|household|variety_store|drugstore|doityourself|hardware)$';
 // riquadro: da Gallarate/Saronno a Varese/Como (circa 30 km intorno a Gornate Olona)
 const BBOX = '45.47,8.48,46.00,9.25';
 const QUERY = `[out:json][timeout:120][bbox:${BBOX}];nwr["shop"~"${SHOP}"];out center tags;`;
