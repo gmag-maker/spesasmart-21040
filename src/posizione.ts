@@ -86,7 +86,6 @@ const INSEGNE: Array<[RegExp, string, CategoriaNegozio]> = [
   [/casa\s*cosi/, 'Casa Così', 'casa_persona'],
   // bricolage, ferramenta, giardino
   [/leroy\s*merlin/, 'Leroy Merlin', 'bricolage'],
-  [/tecnomat/, 'Tecnomat', 'bricolage'],
   [/brico\s*ok/, 'Brico OK', 'bricolage'],
   [/brico\s*center|bricocenter/, 'Bricocenter', 'bricolage'],
   [/brico\s*io\b|bricoio/, 'Brico io', 'bricolage'],
@@ -128,7 +127,6 @@ const PREDEFINITI: Array<Omit<Negozio, 'distanza'>> = [
   { id: 'aldi_tradate', insegna: 'Aldi', nome: 'Aldi', categoria: 'discount', comune: 'Tradate', indirizzo: 'Via Aquileia, Tradate VA', lat: 45.7056, lng: 8.9012, verificato: false },
   // punti vendita da OpenStreetMap (verificati il 13/12/2026)
   { id: 'tigota_tradate', insegna: 'Tigotà', nome: 'Tigotà', categoria: 'casa_persona', comune: 'Tradate', indirizzo: 'Via della Fornace Cortellezzi 32, Tradate VA', lat: 45.6983, lng: 8.9107, verificato: true },
-  { id: 'tecnomat_venegono', insegna: 'Tecnomat', nome: 'Tecnomat', categoria: 'bricolage', comune: 'Venegono Superiore', indirizzo: 'Venegono Superiore VA', lat: 45.7343, lng: 8.8825, verificato: false },
   { id: 'leroymerlin_solbiate', insegna: 'Leroy Merlin', nome: 'Leroy Merlin', categoria: 'bricolage', comune: 'Solbiate Arno', indirizzo: 'Via del Lavoro 40, Solbiate Arno VA', lat: 45.7220, lng: 8.8109, verificato: true },
   { id: 'bricook_tradate', insegna: 'Brico OK', nome: 'Brico OK', categoria: 'bricolage', comune: 'Tradate', indirizzo: 'Via della Fornace Cortellezzi 20, Tradate VA', lat: 45.6988, lng: 8.9103, verificato: true },
   { id: 'bennet_tradate', insegna: 'Bennet', nome: 'Bennet', categoria: 'ipermercato', comune: 'Tradate', indirizzo: 'Via F. Baracca, Tradate VA', lat: 45.7012, lng: 8.8954, verificato: false }
@@ -311,6 +309,8 @@ export function caricaPosizioneNegozi(): { pos: Posizione; negozi: Negozio[]; ra
     if (!s) return null;
     const d = JSON.parse(s);
     if (!d?.pos || !Array.isArray(d.negozi)) return null;
+    // negozi tolti dall'app: spariscono anche dall'elenco salvato sul telefono
+    d.negozi = d.negozi.filter((n: any) => !/tecnomat/i.test(`${n?.insegna || ''} ${n?.nome || ''}`));
     return d;
   } catch { return null; }
 }
