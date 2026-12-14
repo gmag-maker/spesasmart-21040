@@ -321,7 +321,9 @@ export function pdfDaPaginaEsselunga(html, base = 'https://www.esselunga.it') {
 
 // Titoli di reparto e avvisi che nel PDF precedono il primo prodotto della pagina
 const INTESTAZIONI = /^(surgelati|alimentari|confezionati|freschi|ortofrutta|frutta e verdura|macelleria|pescheria|gastronomia|salumi|latticini|bevande|cura casa|cura della casa|cura persona|cura della persona|igiene|casa|bazar|natale|dolci|forno|panetteria|enoteca|vini|liquori)$/i;
-const AVVISI = /prezzo barrato|f[iì]daty|sconti\s+\d|percentuale|presente indicazione|esaurimento|la qualit[aà] ha|conviene, ogni giorno|^\d+\s*%$/i;
+const SCONTO_IN_EURO = /\bsconto di\s*$/i;
+const PREFISSI_PROMO = /^((su\s+\d+\s+pezz[oi]\*?|ad esempio:)\s*)+/i;
+const AVVISI = /di acquisti|codice [a-z0-9]+|prezzo barrato|f[iì]daty|sconti\s+\d|percentuale|presente indicazione|esaurimento|la qualit[aà] ha|conviene, ogni giorno|^\d+\s*%$/i;
 
 // Da elementi di testo di una pagina PDF (in ordine) a prodotti: NOME | descrizione, formato | € | 4,49 | (€ 14,97 al kg) | 40 | % | € | 2, | 69
 export function prodottiDaTestoPdf(elementi) {
@@ -334,10 +336,14 @@ export function prodottiDaTestoPdf(elementi) {
       // via avvisi legali (frasi lunghe che finiscono col punto), titoli di reparto e slogan
       const pulito = testo.filter(x => x.length <= 70 && !(x.length > 30 && /\.\s*$/.test(x)) && !AVVISI.test(x) && !INTESTAZIONI.test(x));
       const iMinuscola = pulito.findIndex(x => /[a-zà-ù]/.test(x));
+      // "SCONTO DI | € | 5": il numero è lo sconto in euro, non il prezzo del prodotto -> riga scartata
+      // (verificato sul catalogo del 14/12/2026: Martini "1 €", Gin Malfy "5 €", Chivas "5 €"...)
+      if (testo.some(x => SCONTO_IN_EURO.test(x))) { testo = []; prezzi = []; return; }
       let nomeParti = iMinuscola < 0 ? pulito : pulito.slice(0, iMinuscola);
       if (nomeParti.length > 3) nomeParti = nomeParti.slice(-3);
       const descr = iMinuscola < 0 ? [] : pulito.slice(iMinuscola);
-      const nome = nomeParti.join(' ').replace(/\s+/g, ' ').trim();
+      // via i resti della promozione precedente ("SU 1 PEZZO*") e gli "AD ESEMPIO:" davanti al nome
+      const nome = nomeParti.join(' ').replace(/\s+/g, ' ').replace(PREFISSI_PROMO, '').trim();
       if (nome && /[A-Za-zÀ-ÿ]{3}/.test(nome)) {
         const descrizione = descr.join(' ').replace(/\s*,\s*$/, '').replace(/\s+/g, ' ').trim();
         const prezzo = Math.min(...prezzi);

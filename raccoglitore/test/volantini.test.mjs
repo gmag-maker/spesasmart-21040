@@ -98,3 +98,13 @@ test('Esselunga: prodotti dal testo del PDF', () => {
   assert.equal(c[0].formato, '300 g');
   assert.equal(c[3].formato, '1.5 litri');
 });
+
+// Promozioni "SCONTO DI x €" (catalogo del 14/12/2026): il numero è lo sconto, non il prezzo
+test('Esselunga: gli sconti in euro non diventano prezzi', () => {
+  const testo = 'MARTINI | rosso o bianco, 1 litro | SCONTO DI | € | 1,00 | SU 1 PEZZO* | APEROL | 70 cl | € | 8,49 | AD ESEMPIO: | TOVAGLIA JOY | fantasie assortite | € | 25,58 | € | 17,90 | SU 75 € DI ACQUISTI | € | 7,90 | PERONI | 6x33 cl | € | 2,99';
+  const p = prodottiDaTestoPdf(testo.split(' | '));
+  assert.deepEqual(p.map(x => x.nome), ['APEROL, 70 cl', 'TOVAGLIA JOY, fantasie assortite', 'PERONI, 6x33 cl']);
+  assert.equal(p[0].prezzo, 8.49);
+  assert.equal(p[1].inOfferta, true);
+  assert.equal(p[2].prezzo, 2.99);
+});
