@@ -33,7 +33,9 @@ import {
   Users,
   Share2,
   Moon,
-  Sun
+  Sun,
+  Clock,
+  Tag
 } from 'lucide-react';
 import * as Condivisa from './condivisa';
 import {
@@ -51,6 +53,7 @@ import {
 } from './posizione';
 import { ottimizzaPercorso, type TabellaPrezzi } from './percorso';
 import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
+import { indiceCatalogo, cercaSuggerimenti, caricaStorico, ricordaProdotto, marcheNote, type Suggerimento } from './suggerimenti';
 import type { ProdottoCatalogo } from './catalogo';
 import {
   Catalogo,
@@ -523,6 +526,51 @@ export default function App() {
 
   const prodottoInputRef = useRef<HTMLInputElement>(null);
 
+  // ---- autocompletamento dell'inserimento manuale ----
+  const [storicoProdotti, setStoricoProdotti] = useState<Suggerimento[]>(() => caricaStorico());
+  const indiceSuggerimenti = useMemo(() => indiceCatalogo(catalogo), [catalogo]);
+  const elencoMarche = useMemo(() => marcheNote(catalogo), [catalogo, storicoProdotti]);
+  const [suggerimentiAperti, setSuggerimentiAperti] = useState(false);
+  const [suggerimentoAttivo, setSuggerimentoAttivo] = useState(-1);
+  // si suggerisce sull'ultimo pezzo scritto ("latte, pas" → "pas")
+  const pezzoInScrittura = nuovoProdotto.split(/[,;]/).pop() || '';
+  const suggerimenti = useMemo(
+    () => cercaSuggerimenti(pezzoInScrittura, storicoProdotti, indiceSuggerimenti),
+    [pezzoInScrittura, storicoProdotti, indiceSuggerimenti]
+  );
+  const mostraSuggerimenti = suggerimentiAperti && suggerimenti.length > 0;
+
+  const scegliSuggerimento = (s: Suggerimento) => {
+    const pezzi = nuovoProdotto.split(/([,;])/);
+    const unico = pezzi.length === 1;
+    pezzi[pezzi.length - 1] = (unico ? '' : ' ') + s.testo;
+    setNuovoProdotto(pezzi.join(''));
+    if (unico) {
+      if (s.marca && !nuovoBrand.trim()) setNuovoBrand(s.marca);
+      if (s.formato && !nuovoFormato.trim()) setNewFormato(s.formato);
+    }
+    setSuggerimentiAperti(false);
+    setSuggerimentoAttivo(-1);
+    prodottoInputRef.current?.focus();
+  };
+
+  const tastiProdotto = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!mostraSuggerimenti) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSuggerimentoAttivo(i => (i + 1) % suggerimenti.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSuggerimentoAttivo(i => (i <= 0 ? suggerimenti.length - 1 : i - 1));
+    } else if (e.key === 'Enter' && suggerimentoAttivo >= 0) {
+      e.preventDefault();
+      scegliSuggerimento(suggerimenti[suggerimentoAttivo]);
+    } else if (e.key === 'Escape') {
+      setSuggerimentiAperti(false);
+      setSuggerimentoAttivo(-1);
+    }
+  };
+
   // ---- lista comune (più telefoni, stesso codice) ----
   const [codiceLista, setCodiceLista] = useState<string>(() => Condivisa.codiceDaIndirizzo() || Condivisa.codiceSalvato());
   const [statoLista, setStatoLista] = useState<string>('');
@@ -671,6 +719,11 @@ export default function App() {
       };
       setArticoli([...articoli, item]);
     }
+    if (uniqueParts.length > 1) uniqueParts.forEach(prod => ricordaProdotto(prod, null, null));
+    else ricordaProdotto(uniqueParts[0] || text, nuovoBrand.trim() || null, nuovoFormato.trim() || null);
+    setStoricoProdotti(caricaStorico());
+    setSuggerimentiAperti(false);
+    setSuggerimentoAttivo(-1);
 
     setNuovoProdotto('');
     setNuovoBrand('');
@@ -1065,7 +1118,7 @@ export default function App() {
               La Tua Lista della Spesa
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
-              Fotografa la lavagnetta o carica una foto dalla galleria.
+              Fotografa la lavagnetta, carica una foto dalla galleria oppure scrivi i prodotti a mano.
             </p>
           </div>
 
@@ -1119,25 +1172,80 @@ export default function App() {
           )}
 
           {/* Manual Add Form */}
-          <form onSubmit={aggiungiArticolo} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2">
-            <div className="sm:col-span-5">
+          <div className="pt-2">
+            <h3 className="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <Plus className="w-4 h-4 text-primario" />
+              Scrivi a mano
+            </h3>
+          </div>
+          <form onSubmit={aggiungiArticolo} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="sm:col-span-5 relative">
               <input
                 ref={prodottoInputRef}
                 type="text"
-                placeholder="Un prodotto alla volta (es. Latte)"
+                placeholder="Scrivi un prodotto (es. lat, pasta, tonno)"
                 value={nuovoProdotto}
-                onChange={e => setNuovoProdotto(e.target.value)}
+                onChange={e => { setNuovoProdotto(e.target.value); setSuggerimentiAperti(true); setSuggerimentoAttivo(-1); }}
+                onFocus={() => setSuggerimentiAperti(true)}
+                onBlur={() => setTimeout(() => setSuggerimentiAperti(false), 150)}
+                onKeyDown={tastiProdotto}
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                role="combobox"
+                aria-expanded={mostraSuggerimenti}
+                aria-controls="suggerimenti-prodotto"
+                aria-autocomplete="list"
+                aria-activedescendant={suggerimentoAttivo >= 0 ? `suggerimento-${suggerimentoAttivo}` : undefined}
                 className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-primario"
               />
+              {mostraSuggerimenti && (
+                <ul
+                  id="suggerimenti-prodotto"
+                  role="listbox"
+                  className="absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-80 overflow-y-auto py-1"
+                >
+                  {suggerimenti.map((s, i) => {
+                    const dettagli = [
+                      s.marca,
+                      s.formato,
+                      s.fonte === 'catalogo' && s.insegne > 0 ? `${s.insegne} ${s.insegne === 1 ? 'insegna' : 'insegne'}` : null,
+                      s.fonte === 'catalogo' && s.prezzoMin != null ? `da ${s.prezzoMin.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}` : null
+                    ].filter(Boolean).join(' · ');
+                    return (
+                      <li
+                        key={s.fonte + s.chiave}
+                        id={`suggerimento-${i}`}
+                        role="option"
+                        aria-selected={i === suggerimentoAttivo}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => scegliSuggerimento(s)}
+                        className={`px-3 py-2.5 cursor-pointer flex items-start gap-2.5 min-h-[44px] ${i === suggerimentoAttivo ? 'bg-emerald-50' : 'hover:bg-slate-50'}`}
+                      >
+                        {s.fonte === 'recente' ? <Clock className="w-4 h-4 mt-0.5 shrink-0 text-slate-500" />
+                          : s.fonte === 'catalogo' ? <Store className="w-4 h-4 mt-0.5 shrink-0 text-emerald-700" />
+                          : <Tag className="w-4 h-4 mt-0.5 shrink-0 text-slate-500" />}
+                        <span className="min-w-0">
+                          <span className="block text-sm text-slate-800 leading-snug">{s.testo}</span>
+                          {dettagli && <span className="block text-xs text-slate-600 leading-snug">{dettagli}</span>}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
               <div className="text-xs text-slate-600 flex items-center gap-1 mt-1">
                 <Info className="w-3.5 h-3.5 text-emerald-700" />
-                Scrivi un prodotto alla volta e premi + (o Invio) per aggiungerlo alla lista
+                Scegli un suggerimento (riempie anche marca e formato) o scrivi liberamente, poi premi + o Invio
               </div>
             </div>
             <div className="sm:col-span-3">
               <input
                 type="text"
-                placeholder="Brand (opzionale)"
+                placeholder="Marca (opzionale)"
+                list="marche-suggerite"
+                autoComplete="off"
                 value={nuovoBrand}
                 onChange={e => setNuovoBrand(e.target.value)}
                 className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-primario"
@@ -1162,6 +1270,9 @@ export default function App() {
                 onChange={e => setNewFormato(e.target.value)}
                 className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-primario"
               />
+              <datalist id="marche-suggerite">
+                {elencoMarche.map(m => <option key={m} value={m} />)}
+              </datalist>
               <datalist id="formato-suggestions">
                 <option value="1 l" />
                 <option value="500 g" />
