@@ -8,7 +8,7 @@ vicini a te, e calcola il giro spesa più conveniente contando anche i km. Grati
 - **Posizione**: GPS del telefono. I negozi vicini arrivano da OpenStreetMap (servizio gratuito).
   Senza GPS si usa l'elenco della zona 21040 (Gornate Olona).
 - **Prezzi**: `data/catalogo.json`, aggiornato dal raccoglitore (`raccoglitore/`) con GitHub Actions:
-  giro completo ogni giorno alle 7:30 (prezzi pronti per le 8:00) e giri rapidi dei volantini alle
+  giro completo ogni giorno alle 6:30 (dura circa 1 ora e mezza: prezzi pronti verso le 8:00) e giri rapidi dei volantini alle
   10:40, 13:40, 16:40 e 19:40. L'app scarica da sola l'ultimo catalogo all'apertura, al ritorno
   nell'app e ogni 30 minuti. I prezzi si possono anche inserire a mano.
 - **Giro spesa**: sceglie fino a 4 negozi, l'ordine di visita e cosa comprare in ciascuno,

@@ -2,11 +2,12 @@ name: Raccolta prezzi SpesaSmart
 
 on:
   schedule:
-    # ogni giorno, partenza alle 7:30 ora italiana così i prezzi sono pronti per le 8:00.
-    # GitHub usa l'ora UTC: 6:30 UTC = 7:30 d'inverno (CET), 5:30 UTC = 7:30 d'estate (CEST).
+    # ogni giorno, partenza alle 6:30 ora italiana: il giro completo dura circa 1 ora e mezza,
+    # così i prezzi sono pronti verso le 8:00.
+    # GitHub usa l'ora UTC: 5:30 UTC = 6:30 d'inverno (CET), 4:30 UTC = 6:30 d'estate (CEST).
     # Partono entrambi; il passo "Controlla ora italiana" lascia proseguire solo quello giusto.
-    - cron: '30 6 * * *'
     - cron: '30 5 * * *'
+    - cron: '30 4 * * *'
     # giri rapidi durante la giornata (solo i volantini letti come dati: MD, Unes, Esselunga,
     # Penny, Eurospin, Iper): nuove offerte e volantini che iniziano a metà giornata.
     # 9:40, 12:40, 15:40, 18:40 UTC = 10:40, 13:40, 16:40, 19:40 d'inverno (un'ora dopo d'estate)
@@ -52,8 +53,8 @@ jobs:
           if [ "$EVENTO" = "workflow_dispatch" ] && [ "${{ inputs.rapida }}" = "true" ]; then RAPIDA=true; fi
           if [ "$EVENTO" = "schedule" ] && [ "$CRON" = "40 9,12,15,18 * * *" ]; then RAPIDA=true; fi
           if [ "$EVENTO" = "schedule" ] && [ "$RAPIDA" = "false" ]; then
-            if [ "$CRON" = "30 6 * * *" ] && [ "$FUSO" != "+0100" ]; then ESEGUI=false; fi
-            if [ "$CRON" = "30 5 * * *" ] && [ "$FUSO" != "+0200" ]; then ESEGUI=false; fi
+            if [ "$CRON" = "30 5 * * *" ] && [ "$FUSO" != "+0100" ]; then ESEGUI=false; fi
+            if [ "$CRON" = "30 4 * * *" ] && [ "$FUSO" != "+0200" ]; then ESEGUI=false; fi
           fi
           echo "Fuso $FUSO, cron '$CRON', esegui=$ESEGUI"
           echo "Giro rapido: $RAPIDA"

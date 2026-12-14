@@ -366,7 +366,7 @@ export default function App() {
   const [offertaFilterInsegna, setOffertaFilterInsegna] = useState('Tutte');
   const [esitoAggiornamento, setEsitoAggiornamento] = useState<string>('');
 
-  // Ricarica il catalogo pubblicato dal raccoglitore (GitHub Actions: giro completo ogni mattina alle 7:30,
+  // Ricarica il catalogo pubblicato dal raccoglitore (GitHub Actions: giro completo ogni mattina alle 6:30,
   // giri rapidi dei volantini alle 10:40, 13:40, 16:40 e 19:40).
   // I prezzi NON si raccolgono dal telefono: si scarica l'ultima raccolta disponibile.
   const aggiornaCatalogo = async () => {
@@ -383,7 +383,7 @@ export default function App() {
         if (r.origine === 'copia salvata') {
           setCatalogoErrore(`Connessione non riuscita (${r.errore || 'errore sconosciuto'}): uso la copia salvata sul telefono.`);
         } else if (r.catalogo.generatoIl === prima) {
-          setEsitoAggiornamento(`Hai già i prezzi più recenti (raccolti il ${data}). La raccolta automatica gira ogni mattina alle 7:30 e poi ogni 3 ore fino a sera.`);
+          setEsitoAggiornamento(`Hai già i prezzi più recenti (raccolti il ${data}). La raccolta automatica gira ogni mattina alle 6:30 e poi ogni 3 ore fino a sera.`);
         } else {
           setEsitoAggiornamento(`Prezzi aggiornati: raccolta del ${data}.`);
         }

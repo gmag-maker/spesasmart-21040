@@ -5,7 +5,7 @@ Visita i siti delle 12 insegne nel raggio di 10 km da Gornate Olona, legge prezz
 
 ## Quando gira
 
-- **Giro completo** ogni mattina alle 7:30 (prezzi pronti per le 8:00): tutte le insegne attive,
+- **Giro completo** ogni mattina alle 6:30 (dura circa 1 ora e mezza: prezzi pronti verso le 8:00): tutte le insegne attive,
   pagine offerte e ricerca dei prodotti di `prodotti.txt`.
 - **Giri rapidi** alle 10:40, 13:40, 16:40 e 19:40 (un'ora dopo con l'ora legale): solo le insegne il cui
   volantino si legge come dati (MD, Unes, Esselunga, Penny, Eurospin, Iper). Durano pochi minuti e
@@ -58,7 +58,7 @@ precedente (fino a 14 giorni). Le offerte scadute vengono tolte.
    `https://raw.githubusercontent.com/TUO-UTENTE/spesasmart-21040/main/data/catalogo.json`
    → **Salva e carica**.
 
-Da lì in poi la raccolta parte da sola ogni giorno alle 7:30 (ora italiana): prezzi pronti per le 8:00.
+Da lì in poi la raccolta parte da sola ogni giorno alle 6:30 (ora italiana): prezzi pronti verso le 8:00.
 
 ## Primo giro: taratura
 
