@@ -83,3 +83,15 @@ test('formato ricavato dall indirizzo del prodotto', () => {
   assert.equal(formatoDaUrl('https://www.tigros.it/search?q=latte'), null);
   assert.equal(formatoDaUrl(null), null);
 });
+
+test('Lidl: la riga "1 kg (sgocc.) = 9.52 €" non è il formato', () => {
+  const testo = "Nixe Tonno all'olio di semi di girasole 1.29 € -23% 0.99€* 104 g (sgocc.) conf. 1 kg (sgocc.) = 9.52 € In punto vendita dal 10.12. al 16.12.";
+  assert.equal(parseFormato(testo).testo, '104 g');
+  assert.equal(parseFormato('Tonno tataki 3.99€* 200 g confezione 1 kg = 19.95 €').testo, '200 g');
+  assert.equal(parseFormato('Burro 1 kg confezione 1 kg = 5.49 €').testo, '1 kg');
+  assert.equal(parseFormato('Olio 0,75 l - 5,72 €/l').testo, '0.75 l');
+  const [p] = completa([{ nome: "Tonno all'olio di semi di girasole", prezzo: 0.99, prezzoPieno: 1.29, formato: testo, origine: 'dom' }],
+    { insegna: 'Lidl', rilevatoIl: '2026-12-14T00:00:00Z' });
+  assert.equal(p.formato, '104 g');
+  assert.deepEqual([p.prezzoUnitario, p.unitaPrezzoUnitario], [9.52, '€/kg']);
+});

@@ -32,9 +32,17 @@ const UNITA = {
 };
 
 // "6x1,5 l" -> { base: 9000, dim: 'ml' } ; "500 g" -> { base: 500, dim: 'g' }
+// Toglie le righe di prezzo unitario ("1 kg (sgocc.) = 9.52 €", "€ 9,52 al kg", "9,52 €/kg"):
+// non sono il formato della confezione (es. Lidl: "104 g (sgocc.) conf. 1 kg (sgocc.) = 9.52 €").
+export function senzaPrezziUnitari(testo) {
+  return String(testo)
+    .replace(/\b1\s*(?:kg|l|lt|litro|pz)\b(?:\s*\([^)]*\))?\s*=\s*€?\s*\d{1,4}(?:[.,]\d{1,3})?\s*€?/gi, ' ')
+    .replace(/€?\s*\d{1,4}(?:[.,]\d{1,3})?\s*€?\s*(?:\/|al|a)\s*(?:kg|l|lt|litro|pz)\b/gi, ' ');
+}
+
 export function parseFormato(testo) {
   if (!testo) return null;
-  const s = String(testo).toLowerCase().replace(/,/g, '.');
+  const s = senzaPrezziUnitari(testo).toLowerCase().replace(/,/g, '.');
   const re = /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|gr|g|hg|litri|litro|lt|l|ml|cl|pz|pezzi|rotoli|uova|capsule|lavaggi)\b/g;
   let m, best = null;
   while ((m = re.exec(s))) {

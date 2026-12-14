@@ -3,8 +3,8 @@
 export function estraiDalDom() {
   const RE_PREZZO = /(?:€\s*\d{1,4}(?:[.,]\d{2})|\d{1,4}(?:[.,]\d{2})\s*€)/;
   const RE_UNITARIO = /(\d{1,4}(?:[.,]\d{2,3}))\s*€?\s*(?:\/|al|a)\s*(kg|l|lt|litro|pz)\b/i;
-  const RE_UNITARIO_UGUALE = /\b1\s*(kg|l|lt|litro|pz)\s*=\s*(\d{1,4}[.,]\d{2})/i;
-  const RE_E_UNITARIO = /\/\s*(kg|l|lt|pz)\b|\bal\s*(kg|l|litro|pz)\b|\d\s*(kg|g|l|ml|pz)\s*=/i;
+  const RE_UNITARIO_UGUALE = /\b1\s*(kg|l|lt|litro|pz)\b(?:\s*\([^)]*\))?\s*=\s*(\d{1,4}[.,]\d{2})/i;
+  const RE_E_UNITARIO = /\/\s*(kg|l|lt|pz)\b|\bal\s*(kg|l|litro|pz)\b|\d\s*(kg|g|l|ml|pz)\b(?:\s*\([^)]*\))?\s*=|^\s*=/i;
   const num = s => {
     const t = String(s).replace(/\s+/g, ' ').replace(/(\d)\s*([.,])\s*(\d{2})\b/g, '$1$2$3');
     const e = t.match(/(\d{1,4})[.,](\d{2})\s*€|€\s*(\d{1,4})[.,](\d{2})/);
