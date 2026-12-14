@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { datiMdDaHtml, prodottiMd, prodottiUnes, volantiniEsselunga, pdfDaPaginaEsselunga, prodottiDaTestoPdf } from '../lettori.mjs';
 import { parseValidita, completa } from '../estrattori.mjs';
 
+// sono Mr. Wolf: risolvo problemi
 const oggi = new Date('2026-12-13T10:00:00Z');
 
 test('parseValidita: mese in lettere', () => {
@@ -21,6 +22,7 @@ var data = [{"idProduct":1,"name":"GRANA PADANO RISERVA","title":"GRANA PADANO R
 var originalWidth = 100;
 </script>`;
 
+// sono Mr. Wolf: risolvo problemi
 test('MD: dati del volantino dalla pagina', () => {
   const dati = datiMdDaHtml(htmlMd);
   assert.equal(dati.length, 3);

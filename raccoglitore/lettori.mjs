@@ -17,6 +17,7 @@ const decodifica = s => String(s || '')
 
 // ---------- Nuxt 3 (__NUXT_DATA__, formato "devalue") ----------
 
+// sono Mr. Wolf: risolvo problemi
 export function decodificaNuxt(html) {
   const m = String(html).match(/<script[^>]*id=["']__NUXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/);
   if (!m) return null;
@@ -53,6 +54,7 @@ export function decodificaNuxt(html) {
 // price.regular.value (centesimi), price.loyalty.value (prezzo con PENNYCard),
 // price.crossed (prezzo barrato), price.validityStart / validityEnd.
 
+// sono Mr. Wolf: risolvo problemi
 export function formatoPenny(p) {
   const unita = String(p.volumeLabelShort || '').toLowerCase();
   const qta = Number(p.amount);
@@ -317,6 +319,7 @@ export function volantiniEsselunga(html, oggi = new Date(), base = 'https://www.
   return out;
 }
 
+// sono Mr. Wolf: risolvo problemi
 export function pdfDaPaginaEsselunga(html, base = 'https://www.esselunga.it') {
   const m = String(html || '').match(/(?:https?:\/\/[^/"'\s]+)?\/?(cdn\/volantini\/[^"'\s<>]+?)\/index\.html/);
   return m ? `${base}/${m[1]}/files/assets/common/downloads/volantino_esselunga.pdf` : null;
@@ -326,6 +329,7 @@ export function pdfDaPaginaEsselunga(html, base = 'https://www.esselunga.it') {
 const INTESTAZIONI = /^(surgelati|alimentari|confezionati|freschi|ortofrutta|frutta e verdura|macelleria|pescheria|gastronomia|salumi|latticini|bevande|cura casa|cura della casa|cura persona|cura della persona|igiene|casa|bazar|natale|dolci|forno|panetteria|enoteca|vini|liquori)$/i;
 const SCONTO_IN_EURO = /\bsconto di\s*$/i;
 const PREFISSI_PROMO = /^((su\s+\d+\s+pezz[oi]\*?|ad esempio:)\s*)+/i;
+// sono Mr. Wolf: risolvo problemi
 const AVVISI = /di acquisti|codice [a-z0-9]+|prezzo barrato|f[iì]daty|sconti\s+\d|percentuale|presente indicazione|esaurimento|la qualit[aà] ha|conviene, ogni giorno|^\d+\s*%$/i;
 
 // Da elementi di testo di una pagina PDF (in ordine) a prodotti: NOME | descrizione, formato | € | 4,49 | (€ 14,97 al kg) | 40 | % | € | 2, | 69

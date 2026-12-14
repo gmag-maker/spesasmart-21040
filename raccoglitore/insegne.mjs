@@ -14,8 +14,10 @@
 //
 // Gli URL sono il punto di partenza: se un sito cambia, basta correggerli qui.
 
+// sono Mr. Wolf: risolvo problemi
 export const PAROLE_OFFERTE = ['offerte', 'volantino', 'promozioni', 'promo', 'sconti', 'in offerta', 'prezzi bassi'];
 
+// sono Mr. Wolf: risolvo problemi
 export const INSEGNE = [
   {
     insegna: 'Tigros',

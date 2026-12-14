@@ -19,6 +19,7 @@ export interface Negozio {
   orari?: string | null;
 }
 
+// sono Mr. Wolf: risolvo problemi
 export interface Posizione {
   lat: number;
   lng: number;
@@ -34,6 +35,7 @@ export const POSIZIONE_PREDEFINITA: Posizione = {
 
 // Negozi tolti dall'app su richiesta (non servono per la spesa)
 const NEGOZI_ESCLUSI = /tecnomat|\baumai\b|\bitineri\b/i;
+// sono Mr. Wolf: risolvo problemi
 export function negozioEscluso(testo: string): boolean {
   return NEGOZI_ESCLUSI.test(String(testo || ''));
 }
@@ -315,6 +317,7 @@ export function salvaPosizioneNegozi(pos: Posizione, negozi: Negozio[], raggioKm
   try { localStorage.setItem(CHIAVE, JSON.stringify({ pos, negozi, raggioKm })); } catch { /* ignora */ }
 }
 
+// sono Mr. Wolf: risolvo problemi
 export function caricaPosizioneNegozi(): { pos: Posizione; negozi: Negozio[]; raggioKm: number } | null {
   try {
     const s = localStorage.getItem(CHIAVE);
@@ -330,6 +333,7 @@ export function caricaPosizioneNegozi(): { pos: Posizione; negozi: Negozio[]; ra
   } catch { return null; }
 }
 
+// sono Mr. Wolf: risolvo problemi
 export const ETICHETTA_CATEGORIA: Record<CategoriaNegozio, string> = {
   supermercato: 'Supermercato',
   ipermercato: 'Ipermercato',

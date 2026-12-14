@@ -131,6 +131,7 @@ interface StoricoItem {
   totaleStimato?: number;
 }
 
+// sono Mr. Wolf: risolvo problemi
 const SAMPLE_LISTS = [
   {
     titolo: "Spesa Settimanale Famiglia (10 articoli)",
@@ -172,6 +173,7 @@ const SAMPLE_LISTS = [
   }
 ];
 
+// sono Mr. Wolf: risolvo problemi
 function resizeImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -250,6 +252,7 @@ function isOffertaValidaOggi(validoFino: string | null): boolean {
   return fine.getTime() >= oggi.getTime();
 }
 
+// sono Mr. Wolf: risolvo problemi
 function isPrezzoAnomalo(prezzo: number, formato: string | null): boolean {
   if (prezzo <= 0 || prezzo > 500) return true;
   return false;
@@ -260,6 +263,7 @@ function calcolaSconto(prezzo: number, prezzoPieno: number | null): number {
   return Math.round((1 - prezzo / prezzoPieno) * 100);
 }
 
+// sono Mr. Wolf: risolvo problemi
 export default function App() {
   // ---- posizione GPS e negozi vicini (OpenStreetMap, gratuito) ----
   const salvato = useMemo(() => caricaPosizioneNegozi(), []);
@@ -973,6 +977,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-pagina text-slate-900 pb-16 font-sans overflow-x-hidden">
+      {/* Filigrana MG su tutte le schermate: logo bianco (invisibile sul bianco) e logo a colori quasi trasparente */}
+      <div aria-hidden="true" className="filigrana-mg filigrana-mg-bianca" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}logo-bianco.png)` }} />
+      <div aria-hidden="true" className="filigrana-mg filigrana-mg-colore" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}logo-filigrana.png)` }} />
       {/* Top Header */}
       <header className="bg-primario text-white sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -2359,7 +2366,9 @@ export default function App() {
 
       {/* Footer info */}
       <footer className="text-center text-xs text-slate-500 mt-12 py-4">
-        <p>SpesaSmart — negozi da OpenStreetMap (© contributori OSM) • Prezzi dai siti delle insegne e inserimento manuale</p>
+        <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Logo MG" width={40} height={40} className="w-10 h-10 mx-auto mb-2 opacity-90" />
+        <p className="font-semibold text-slate-600">SpesaSmart © MG</p>
+        <p>Negozi da OpenStreetMap (© contributori OSM) • Prezzi dai siti delle insegne e inserimento manuale</p>
       </footer>
     </div>
   );

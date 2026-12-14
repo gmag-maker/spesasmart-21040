@@ -33,6 +33,7 @@ const nuxt = codifica({
 nuxt.push(['ShallowReactive', nuxt[0].data]); nuxt[0] = { data: nuxt.length - 1 };
 const htmlPenny = `<html><script type="application/json" id="__NUXT_DATA__" data-ssr="true">${JSON.stringify(nuxt)}</script></html>`;
 
+// sono Mr. Wolf: risolvo problemi
 test('Penny: decodifica Nuxt e prodotti del volantino', () => {
   const root = decodificaNuxt(htmlPenny);
   assert.ok(root.data);
@@ -55,6 +56,7 @@ test('Penny: formati', () => {
   assert.equal(formatoPenny({ amount: 1, volumeLabelShort: 'pz' }), null);
 });
 
+// sono Mr. Wolf: risolvo problemi
 const scheda = (nome, marca, formato, etichetta, promo, pieno, fino) => `
 <li class="product-card relative flex" data-product-code="1">
  <span class="product-card__badge-date">Fino al <span class="product-card__badge-date-value">${fino}</span></span>
@@ -67,6 +69,7 @@ const scheda = (nome, marca, formato, etichetta, promo, pieno, fino) => `
  <span class="product-card__price-full">${pieno}</span>
 </li>`;
 
+// sono Mr. Wolf: risolvo problemi
 test('Eurospin: schede offerte e numero di pagine', () => {
   const html = `<div data-ssr-total-pages="24"><ul>${scheda('Spaghetti', 'TRE MULINI', '500g', 'Prezzo', '0,49€', '0,79€', '24/12/2026')}${scheda('Caff&egrave; macinato', 'MOKA', '250g', 'Prezzo Family', '1,99€', '2,49€', '31/12/2026')}</ul>`;
   const p = prodottiEurospin(html);
@@ -93,6 +96,7 @@ test('prezzi letti in centesimi vengono scartati', () => {
   assert.deepEqual(r.map(x => x.prezzo), [0.75, 12]);
 });
 
+// sono Mr. Wolf: risolvo problemi
 test('Iper: prodotti dalle risposte JSON del volantino', () => {
   const prop = (code, values) => ({ code, values });
   const json = { content: [

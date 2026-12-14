@@ -60,3 +60,26 @@ body { background: var(--color-pagina); color: #16202a; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Filigrana MG (14/12/2026) — sono Mr. Wolf: risolvo problemi */
+.filigrana-mg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background-repeat: repeat;
+  background-size: 110px 110px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.filigrana-mg-bianca {
+  opacity: 0.10;
+}
+.filigrana-mg-colore {
+  background-position: 55px 55px;
+  opacity: 0.025;
+}
+img { -webkit-user-drag: none; }
+@media print {
+  .filigrana-mg { opacity: 0.08 !important; }
+}

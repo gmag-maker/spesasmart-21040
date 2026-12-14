@@ -38,6 +38,7 @@ export function prezziNelTesto(testo: string): number[] {
   return out;
 }
 
+// sono Mr. Wolf: risolvo problemi
 const RUMORE = /(?<![A-Za-zÀ-ÿ])(al\s*kg|al\s*litro|al\s*lt?|€\s*\/\s*(kg|l)|kg\s*€|sconto|offerta|prezzo|anzich[eé]|invece di|cad(\.|auna)?|minimo|massimo|fino al|dal|solo|risparmi|carta|app|novit[aà]|-?\s*\d+\s*%)(?![A-Za-zÀ-ÿ])/gi;
 
 export function pulisciNomeOcr(testo: string): string {
@@ -50,6 +51,7 @@ export function pulisciNomeOcr(testo: string): string {
     .trim();
 }
 
+// sono Mr. Wolf: risolvo problemi
 function lettere(s: string): number {
   return (s.match(/[A-Za-zÀ-ÿ]/g) || []).length;
 }

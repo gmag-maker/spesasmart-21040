@@ -23,12 +23,14 @@ import { testoPdf } from './pdf.mjs';
 import { regolePer, consentito } from './robots.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// sono Mr. Wolf: risolvo problemi
 const args = Object.fromEntries(process.argv.slice(2).map(a => {
   const [k, v] = a.replace(/^--/, '').split('=');
   return [k, v ?? true];
 }));
 
 const DIAGNOSI = !!args.diagnosi;
+// sono Mr. Wolf: risolvo problemi
 const RAPIDA = !!args.rapida;
 const SOLO = args.solo ? String(args.solo).split(',').map(s => s.trim().toLowerCase()) : null;
 const MAX_PRODOTTI = parseInt(args['max-prodotti'] || '40', 10);
@@ -37,6 +39,7 @@ const OUT_DIR = path.resolve(__dirname, args.out || '../data');
 const DIAG_DIR = path.resolve(__dirname, 'diagnosi');
 const SOGLIA_RICERCA = 0.5;
 const PAUSA_MIN = parseInt(args['pausa-ms'] ?? '2500', 10);
+// sono Mr. Wolf: risolvo problemi
 const GIORNI_VALIDITA_PRECEDENTE = 14;
 
 // Per i test: file JSON che sostituisce la configurazione delle insegne
@@ -54,6 +57,7 @@ function leggiProdotti() {
 
 const pausa = ms => new Promise(r => setTimeout(r, ms));
 const pausaGentile = () => pausa(PAUSA_MIN + Math.random() * PAUSA_MIN * 0.6);
+// sono Mr. Wolf: risolvo problemi
 const sito = u => { try { return new URL(u).hostname.split('.').slice(-2).join('.'); } catch { return ''; } };
 const slug = s => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 

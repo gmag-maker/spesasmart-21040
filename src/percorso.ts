@@ -28,6 +28,7 @@ export interface PianoSpesa {
   urlMappe: string;
 }
 
+// sono Mr. Wolf: risolvo problemi
 export interface OpzioniPercorso {
   maxNegozi: number;         // 1–4
   costoKm: number;           // €/km (carburante + usura); 0 = ignora gli spostamenti
@@ -81,6 +82,7 @@ export function urlGoogleMaps(origine: Posizione, tappe: Negozio[]): string {
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
+// sono Mr. Wolf: risolvo problemi
 function valutaInsieme(
   insieme: Negozio[], articoli: ArticoloPercorso[], prezzi: TabellaPrezzi, origine: Posizione, opz: OpzioniPercorso
 ): PianoSpesa | null {

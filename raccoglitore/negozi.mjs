@@ -7,6 +7,7 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
+// sono Mr. Wolf: risolvo problemi
 const QUI = dirname(fileURLToPath(import.meta.url));
 const USCITA = join(QUI, '..', 'data', 'negozi-osm.json');
 
@@ -60,6 +61,7 @@ if (!elementi) {
   process.exit(1);
 }
 
+// sono Mr. Wolf: risolvo problemi
 const ridotti = elementi
   .map(el => {
     const lat = el.lat ?? el.center?.lat;

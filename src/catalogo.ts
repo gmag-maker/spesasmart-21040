@@ -42,6 +42,7 @@ export interface Abbinamento {
   marcaDiversa: boolean;
 }
 
+// sono Mr. Wolf: risolvo problemi
 export const CHIAVE_URL_CATALOGO = 'spesasmart_catalogo_url';
 // catalogo pubblicato dal raccoglitore su GitHub (usato se non se ne imposta un altro)
 export const URL_CATALOGO_PREDEFINITO = 'https://raw.githubusercontent.com/gmag-maker/spesasmart-21040/main/data/catalogo.json';
@@ -64,6 +65,7 @@ const SINONIMI: Array<[RegExp, string]> = [
   [/\bspagh\w*/g, 'spaghetti']
 ];
 
+// sono Mr. Wolf: risolvo problemi
 const STOP = new Set(['di', 'da', 'del', 'della', 'dei', 'delle', 'al', 'alla', 'con', 'in', 'e', 'per', 'il', 'la', 'lo', 'le', 'gli', 'un', 'una', 'x', 'g', 'kg', 'ml', 'l', 'pz', 'gr', 'cl', 'conf', 'confezione', 'fresco', 'fresca', 'classico', 'classica']);
 
 export function normalizza(s: string | null | undefined): string {
@@ -263,6 +265,7 @@ export function catalogoInCache(): Catalogo | null {
   } catch { return null; }
 }
 
+// sono Mr. Wolf: risolvo problemi
 function valido(d: any): d is Catalogo {
   return d && Array.isArray(d.prodotti) && typeof d.generatoIl === 'string';
 }

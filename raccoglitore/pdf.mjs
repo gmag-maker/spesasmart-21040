@@ -1,6 +1,7 @@
 // Testo dei volantini in PDF (solo quelli fatti di testo vero, non immagini), senza browser.
 // Restituisce, per ogni pagina, gli elementi di testo nell'ordine in cui sono scritti nel PDF.
 
+// sono Mr. Wolf: risolvo problemi
 export async function testoPdf(dati, maxPagine = 80) {
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const compito = getDocument({

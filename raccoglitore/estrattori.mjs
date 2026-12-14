@@ -22,6 +22,7 @@ export function parsePrezzo(v) {
   return isFinite(num) && num > 0 ? round2(num) : null;
 }
 
+// sono Mr. Wolf: risolvo problemi
 export function round2(n) { return Math.round(n * 100) / 100; }
 
 const UNITA = {
@@ -170,6 +171,7 @@ const CHIAVI_NOME = ['name', 'nome', 'title', 'productName', 'displayName', 'des
 const CHIAVI_PREZZO = ['price', 'prezzo', 'finalPrice', 'salePrice', 'currentPrice', 'sellingPrice', 'promoPrice', 'discountedPrice', 'priceValue', 'prezzoFinale', 'prezzoScontato', 'prezzoPromo', 'netPrice'];
 const CHIAVI_PIENO = ['oldPrice', 'listPrice', 'regularPrice', 'originalPrice', 'basePrice', 'fullPrice', 'prezzoPieno', 'prezzoListino', 'strikePrice', 'crossedPrice', 'previousPrice'];
 const CHIAVI_MARCA = ['brand', 'marca', 'brandName', 'manufacturer'];
+// sono Mr. Wolf: risolvo problemi
 const CHIAVI_FINE = ['endDate', 'validTo', 'validUntil', 'dateTo', 'promoEndDate', 'dataFine', 'priceValidUntil', 'endValidityDate'];
 const CHIAVI_URL = ['url', 'link', 'href', 'canonicalUrl', 'productUrl', 'slug'];
 

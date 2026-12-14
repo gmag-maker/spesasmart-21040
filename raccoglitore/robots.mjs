@@ -35,6 +35,7 @@ function corrisponde(percorso, regola) {
   return re.test(percorso);
 }
 
+// sono Mr. Wolf: risolvo problemi
 export function consentito(regole, url) {
   const u = new URL(url);
   const p = u.pathname + u.search;
@@ -48,6 +49,7 @@ export function consentito(regole, url) {
   return !migliore || migliore.tipo === 'allow';
 }
 
+// sono Mr. Wolf: risolvo problemi
 export async function regolePer(origin, scarica) {
   if (cache.has(origin)) return cache.get(origin);
   let regole = [];

@@ -25,6 +25,7 @@ test('somiglianza tra richiesta e prodotto', () => {
   assert.ok(somiglianza('latte intero', 'Detersivo piatti') < 0.5);
 });
 
+// sono Mr. Wolf: risolvo problemi
 test('validità offerte', () => {
   const oggi = new Date('2026-12-12T10:00:00Z');
   assert.equal(parseValidita('dal 08/12 al 14/12', oggi).slice(0, 10), '2026-12-14');
@@ -64,6 +65,7 @@ test('robots.txt', () => {
 
 import { pulisciNome } from '../estrattori.mjs';
 
+// sono Mr. Wolf: risolvo problemi
 test('pulizia nomi', () => {
   assert.equal(pulisciNome('Mutti Mutti Passata di Pomodoro 800 g'), 'Mutti Passata di Pomodoro 800 g');
   assert.equal(pulisciNome('Polenghi Lombardo Polenghi Lombardo Latte'), 'Polenghi Lombardo Latte');

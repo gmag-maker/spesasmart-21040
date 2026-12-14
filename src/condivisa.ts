@@ -27,6 +27,7 @@ export interface Remota {
   versione: number;
 }
 
+// sono Mr. Wolf: risolvo problemi
 async function rpc<T>(funzione: string, corpo: Record<string, unknown>): Promise<T> {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${funzione}`, {
     method: 'POST',
@@ -43,6 +44,7 @@ export function nuovoCodice(): string {
   return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
 }
 
+// sono Mr. Wolf: risolvo problemi
 export function codiceSalvato(): string {
   try { return localStorage.getItem(CHIAVE_CODICE) || ''; } catch { return ''; }
 }
@@ -69,6 +71,7 @@ export function linkCondivisione(codice: string): string {
   return `${window.location.origin}${window.location.pathname}?lista=${codice}`;
 }
 
+// sono Mr. Wolf: risolvo problemi
 export async function leggi(codice: string): Promise<Remota | null> {
   const r = await rpc<{ dati: DatiLista; versione: number } | null>('leggi_lista', { p_codice: codice });
   if (!r || !r.dati) return null;
@@ -104,6 +107,7 @@ export function unisci(base: ArticoloComune[], locale: ArticoloComune[], remota:
   return risultato;
 }
 
+// sono Mr. Wolf: risolvo problemi
 export function datiUguali(a: DatiLista, b: DatiLista): boolean {
   return a.titolo === b.titolo && uguale(a.articoli, b.articoli);
 }

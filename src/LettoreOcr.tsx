@@ -17,11 +17,13 @@ interface Props {
   onRimuovi: (insegna: string) => void;
 }
 
+// sono Mr. Wolf: risolvo problemi
 const fraSetteGiorni = () => {
   const d = new Date(Date.now() + 7 * 86400000);
   return d.toISOString().slice(0, 10);
 };
 
+// sono Mr. Wolf: risolvo problemi
 export default function LettoreOcr({ negozi, raggioKm, etichettaPosizione, prodottiAutomatici, prezziOcr, linkVolantino, onAggiungi, onRimuovi }: Props) {
   // prima le insegne senza prezzi automatici, poi per distanza
   const ordinati = useMemo(() => [...negozi].sort((a, b) => {
