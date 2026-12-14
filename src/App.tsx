@@ -1624,7 +1624,7 @@ export default function App() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                     <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                       <Store className="w-5 h-5 text-primario shrink-0" />
-                      Schede e Volantini per le 12 Insegne
+                      Schede e Volantini per le {SUPERMARKETS_LIST.length} Insegne
                     </h3>
                     <span className="text-xs text-emerald-800 bg-emerald-50 px-3 py-1 rounded-xl font-semibold border border-emerald-200 self-start sm:self-auto">
                       Prezzi dai siti + inserimento manuale
@@ -1633,7 +1633,7 @@ export default function App() {
 
                   <div className="space-y-3">
                     {SUPERMARKETS_LIST.map(store => {
-                      const isOpen = openAccordions[store.insegna] ?? (store.insegna === SUPERMARKETS_LIST[0]?.insegna);
+                      const isOpen = openAccordions[store.insegna] ?? false;
                       const enteredCount = articoli.filter(art => manualPrices[`${store.insegna}___${art.id}`] != null || trovaNelCatalogo(art, store.insegna, catalogo) != null).length;
 
                       return (
@@ -1843,6 +1843,11 @@ export default function App() {
                               <div className="text-2xl font-extrabold cifre text-primario">
                                 € {winner.totale.toFixed(2)}
                               </div>
+                              {winner.trovati < articoli.length && (
+                                <div className="text-xs font-semibold text-amber-800">
+                                  Totale parziale: {winner.trovati} articoli su {articoli.length}
+                                </div>
+                              )}
                               {winner.risparmioOfferte > 0 && (
                                 <span className="text-xs bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold">
                                   Risparmi € {winner.risparmioOfferte.toFixed(2)} con offerte!
@@ -1935,8 +1940,12 @@ export default function App() {
                                 </div>
                               )}
                               <div className="text-right">
-                                <div className="text-xs text-slate-500 font-semibold">Totale Stimato</div>
-                                <div className="text-lg font-extrabold cifre text-slate-900">€ {item.totale.toFixed(2)}</div>
+                                <div className="text-xs text-slate-500 font-semibold">
+                                  {item.trovati === 0 ? 'Totale' : item.trovati < articoli.length ? `Totale parziale (${item.trovati}/${articoli.length})` : 'Totale Stimato'}
+                                </div>
+                                <div className={`text-lg font-extrabold cifre ${item.trovati === 0 ? 'text-slate-400' : 'text-slate-900'}`}>
+                                  {item.trovati === 0 ? '—' : `€ ${item.totale.toFixed(2)}`}
+                                </div>
                               </div>
                             </div>
                           </div>

@@ -128,6 +128,32 @@ export function parseFormato(testo: string | null | undefined): { base: number; 
   return best;
 }
 
+// ---------- categorie incompatibili ----------
+
+// Parole che trasformano il prodotto in un'altra cosa: se sono nel nome trovato ma non nella
+// richiesta, l'abbinamento è sbagliato ("latte" -> "yogurt ... latte italiano", "petto di pollo" -> "... al forno").
+const ALTRO_PRODOTTO = [
+  'yogurt', 'yogur', 'gelat', 'budin', 'dessert', 'merend', 'biscott', 'cracker', 'grissin', 'snack', 'chips', 'patatin',
+  'torta', 'crostat', 'cioccolat', 'crema', 'salsa', 'sugo', 'sughi', 'ragu', 'pesto', 'brodo', 'dado',
+  'insalat', 'piadin', 'pizza', 'panin', 'tramezz', 'wurstel', 'hamburger', 'burger', 'cotolett', 'cordon',
+  'nugget', 'crocchet', 'polpett', 'spiedin', 'involtin', 'impanat', 'panat', 'forno', 'arrost', 'cotto', 'cotta',
+  'grigliat', 'affumicat', 'precott', 'pronto', 'pronta', 'condit', 'marinat', 'surgel', 'liofilizz',
+  'formaggi', 'formaggio', 'burro', 'panna', 'mascarpone', 'ricotta', 'stracchino', 'caffe', 'cacao', 'te ',
+  'bevanda', 'drink', 'frullat', 'succo', 'shampoo', 'bagnoschiuma', 'sapone', 'detersiv', 'cibo', 'crocchin',
+  'gatto', 'gatti', 'cane ', 'cani ', 'baby', 'neonat', 'senza lattosio', 'zymil', 'polvere', 'condensat'
+];
+
+function altroProdotto(richiesta: string, nome: string): boolean {
+  const r = ` ${normalizza(richiesta)} `;
+  const n = ` ${normalizza(nome)} `;
+  // "fresco" richiesto: niente UHT o lunga conservazione
+  if (/\sfresc[oa]\s/.test(r) && /\suht\s|lunga conservazione|\sa lunga\s/.test(n)) return true;
+  return ALTRO_PRODOTTO.some(p => {
+    const re = new RegExp(`\\s${p}`);
+    return re.test(n) && !re.test(r);
+  });
+}
+
 // ---------- abbinamento ----------
 
 export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalogo: Catalogo | null, ora = Date.now()): Abbinamento | null {
@@ -145,6 +171,7 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
     const testo = `${p.nome.replace(/\([^)]*\)/g, ' ')} ${p.marca || ''}`;
     let punteggio = somiglianza(art.prodotto, testo);
     if (punteggio < 0.55) continue;
+    if (altroProdotto(art.prodotto, p.nome)) continue;
 
     let marcaDiversa = false;
     if (marcaTok.length) {
@@ -161,25 +188,46 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
     // (nessun tetto al prezzo al kg: cosmetici, profumi e detersivi possono costare molto al kg)
     if (!fProd && p.prezzo > 150) continue;
     if (fRich && !fProd) {
-      // senza formato il prezzo non è confrontabile: si accetta solo se il nome corrisponde bene
-      if (punteggio < 0.85) continue;
-      punteggio -= 0.1;
+      // senza formato si usa il prezzo al kg/l, se c'è; altrimenti il prezzo non è confrontabile
+      const u = (p.unitaPrezzoUnitario || '').toLowerCase();
+      const dimUnitaria = /kg/.test(u) ? 'g' : /\/\s*l\b|litro/.test(u) ? 'ml' : /pz|pezzo/.test(u) ? 'pz' : null;
+      if (p.prezzoUnitario && p.prezzoUnitario > 0 && dimUnitaria === fRich.dim) {
+        const quantita = fRich.dim === 'pz' ? fRich.base : fRich.base / 1000;
+        prezzoConfezione = Math.round(p.prezzoUnitario * quantita * 100) / 100;
+        prezzoPienoConfezione = p.prezzoPieno ? Math.round(prezzoConfezione * (p.prezzoPieno / p.prezzo) * 100) / 100 : null;
+        riproporzionato = true;
+      } else {
+        // né formato né prezzo al kg/l: si accetta solo se il nome corrisponde molto bene
+        if (punteggio < 0.95) continue;
+        punteggio -= 0.15;
+      }
     }
     if (fRich && fProd) {
       if (fRich.dim !== fProd.dim) {
-        punteggio -= 0.25;
+        // pezzi contro grammi/litri: prezzi non confrontabili
+        continue;
       } else {
         const rapporto = fRich.base / fProd.base;
         // formati troppo diversi (250 g contro 4x250 g, 1 l contro 6x1,5 l): non confrontabili
         if (rapporto < 0.5 || rapporto > 2) continue;
-        if (rapporto < 0.8 || rapporto > 1.25) {
+        // formato del sito incoerente con il suo prezzo al kg/l (es. "1 kg" a 3,19 € ma 9,11 €/kg):
+        // vale il prezzo al kg/l, che il sito calcola sulla confezione vera
+        const u = (p.unitaPrezzoUnitario || '').toLowerCase();
+        const dimUnitaria = /kg/.test(u) ? 'g' : /\/\s*l\b|litro/.test(u) ? 'ml' : null;
+        const unitarioDalFormato = fProd.dim !== 'pz' ? p.prezzo / (fProd.base / 1000) : 0;
+        if (p.prezzoUnitario && p.prezzoUnitario > 0 && dimUnitaria === fRich.dim && unitarioDalFormato > 0 &&
+            Math.abs(unitarioDalFormato - p.prezzoUnitario) / p.prezzoUnitario > 0.25) {
+          prezzoConfezione = Math.round(p.prezzoUnitario * (fRich.base / 1000) * 100) / 100;
+          prezzoPienoConfezione = p.prezzoPieno ? Math.round(prezzoConfezione * (p.prezzoPieno / p.prezzo) * 100) / 100 : null;
+          riproporzionato = true;
+        } else if (Math.abs(rapporto - 1) > 0.02) {
+          // il prezzo si porta sempre al formato richiesto (800 g -> 1 kg, 560 g -> 700 g)
           prezzoConfezione = Math.round(p.prezzo * rapporto * 100) / 100;
           prezzoPienoConfezione = p.prezzoPieno ? Math.round(p.prezzoPieno * rapporto * 100) / 100 : null;
           riproporzionato = true;
-          punteggio -= 0.1;
-        } else {
-          punteggio += 0.1;
         }
+        if (rapporto < 0.8 || rapporto > 1.25) punteggio -= 0.1;
+        else punteggio += 0.1;
       }
     }
     risultati.push({ prodotto: p, punteggio, prezzoConfezione, prezzoPienoConfezione, riproporzionato, marcaDiversa });
