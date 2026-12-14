@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Camera,
   Upload,
-  ShoppingCart,
   Store,
   MapPin,
   TrendingDown,
@@ -978,9 +977,7 @@ export default function App() {
       <header className="bg-primario text-white sticky top-0 z-30">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <div className="bg-white/15 p-2 rounded-lg">
-              <ShoppingCart className="w-6 h-6 text-white" />
-            </div>
+            <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Logo MG" width={48} height={48} className="w-12 h-12 shrink-0 drop-shadow" />
             <div>
               <h1 className="text-lg font-bold tracking-tight flex items-center gap-1.5">
                 SpesaSmart
