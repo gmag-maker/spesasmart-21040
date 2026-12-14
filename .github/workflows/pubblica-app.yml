@@ -30,6 +30,8 @@ jobs:
       - run: npx vite build --base=/${{ github.event.repository.name }}/
       # copia di riserva del catalogo, usata dall'app se raw.githubusercontent.com non risponde
       - run: cp data/catalogo.json dist/catalogo.json
+      # copia di riserva dell'elenco negozi della zona (se già creato)
+      - run: if [ -f data/negozi-osm.json ]; then cp data/negozi-osm.json dist/negozi-osm.json; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

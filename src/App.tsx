@@ -281,12 +281,13 @@ export default function App() {
   const cercaNegozi = async (pos: Posizione, raggio: number) => {
     setStatoPosizione('Cerco supermercati, iper e negozi casa/persona su OpenStreetMap…');
     try {
-      const trovati = await cercaNegoziVicini(pos, raggio);
+      const { negozi: trovati, fonte } = await cercaNegoziVicini(pos, raggio);
       if (trovati.length === 0) throw new Error(`nessun negozio entro ${raggio} km`);
       setNegozi(trovati);
       salvaPosizioneNegozi(pos, trovati, raggio);
       const insegne = new Set(trovati.map(n => n.insegna)).size;
-      setStatoPosizione(`Trovati ${trovati.length} punti vendita (${insegne} insegne) entro ${raggio} km.`);
+      setStatoPosizione(`Trovati ${trovati.length} punti vendita (${insegne} insegne) entro ${raggio} km` +
+        (fonte === 'elenco' ? ' (dall\'elenco settimanale della zona: OpenStreetMap ora non risponde).' : '.'));
     } catch (e: any) {
       const predef = negoziPredefiniti(pos, raggio);
       if (predef.length === 0) {

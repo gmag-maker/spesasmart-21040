@@ -187,10 +187,10 @@ async function unaRichiesta(url: string, query: string, ms: number): Promise<any
 // che risponde; se falliscono tutti si riprova una volta dopo qualche secondo.
 async function chiediOverpass(query: string): Promise<any> {
   let ultimo: unknown = null;
-  for (let tentativo = 0; tentativo < 2; tentativo++) {
+  for (let tentativo = 0; tentativo < 1; tentativo++) {
     if (tentativo > 0) await new Promise(r => setTimeout(r, 3000));
     try {
-      return await Promise.any(OVERPASS.map(url => unaRichiesta(url, query, 30000)));
+      return await Promise.any(OVERPASS.map(url => unaRichiesta(url, query, 20000)));
     } catch (e: any) {
       ultimo = e?.errors?.[e.errors.length - 1] || e;
     }
@@ -213,10 +213,40 @@ export async function nomeLuogo(pos: Posizione): Promise<string | null> {
   } catch { return null; }
 }
 
-export async function cercaNegoziVicini(pos: Posizione, raggioKm: number): Promise<Negozio[]> {
+// Elenco dei negozi della zona scaricato ogni settimana da GitHub Actions (data/negozi-osm.json):
+// si usa quando i server pubblici di OpenStreetMap non rispondono dal telefono.
+const URL_ELENCO_ZONA = 'https://raw.githubusercontent.com/gmag-maker/spesasmart-21040/main/data/negozi-osm.json';
+
+async function elencoZona(pos: Posizione, raggioKm: number): Promise<any[] | null> {
+  const base = import.meta.env.BASE_URL || '/';
+  for (const url of [URL_ELENCO_ZONA, base + 'negozi-osm.json']) {
+    try {
+      const r = await fetch(url, { cache: 'no-cache' });
+      if (!r.ok) continue;
+      const d = await r.json();
+      if (!Array.isArray(d?.elementi)) continue;
+      // la posizione deve stare dentro la zona coperta dall'elenco
+      const [s, o, n, e] = String(d.bbox || '').split(',').map(Number);
+      if ([s, o, n, e].every(Number.isFinite) && (pos.lat < s || pos.lat > n || pos.lng < o || pos.lng > e)) return null;
+      return d.elementi.filter((el: any) => distanzaKm(pos.lat, pos.lng, el.lat, el.lon) / FATTORE_STRADA <= raggioKm);
+    } catch { /* si prova il successivo */ }
+  }
+  return null;
+}
+
+export async function cercaNegoziVicini(pos: Posizione, raggioKm: number): Promise<{ negozi: Negozio[]; fonte: 'osm' | 'elenco' }> {
   const raggioM = Math.round(raggioKm * 1000);
   const q = `[out:json][timeout:25];nwr["shop"~"${SHOP_REGEX}"](around:${raggioM},${pos.lat},${pos.lng});out center tags;`;
-  const dati = await chiediOverpass(q);
+  let dati: any;
+  let fonte: 'osm' | 'elenco' = 'osm';
+  try {
+    dati = await chiediOverpass(q);
+  } catch (errore) {
+    const el = await elencoZona(pos, raggioKm);
+    if (!el || el.length === 0) throw errore;
+    dati = { elements: el };
+    fonte = 'elenco';
+  }
   const visti = new Set<string>();
   const negozi: Negozio[] = [];
 
@@ -254,7 +284,7 @@ export async function cercaNegoziVicini(pos: Posizione, raggioKm: number): Promi
       orari: tag.opening_hours || null
     });
   }
-  return negozi.sort((a, b) => a.distanza - b.distanza);
+  return { negozi: negozi.sort((a, b) => a.distanza - b.distanza), fonte };
 }
 
 // Il punto vendita più vicino per ogni insegna (i prezzi del catalogo sono per insegna)
