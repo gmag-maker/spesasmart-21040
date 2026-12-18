@@ -1,15 +1,15 @@
-# Rapporto raccolta prezzi — 18/12/2026, 17:01:28
+# Rapporto raccolta prezzi — 18/12/2026, 23:29:34
 
 | Insegna | Stato | Prodotti | In offerta | Ricerche | Pagine | Secondi |
 |---|---|---|---|---|---|---|
-| Esselunga | ok | 388 | 25 | 0 | 15 | 84 |
+| Esselunga | ok | 388 | 25 | 0 | 15 | 81 |
 | Penny | ok | 69 | 42 | 0 | 1 | 1 |
-| MD | ok | 346 | 247 | 0 | 2 | 9 |
-| Unes / U2 | ok | 149 | 147 | 0 | 1 | 21 |
-| Iper La grande i | ok | 632 | 213 | 0 | 9 | 73 |
-| Eurospin | ok | 283 | 219 | 0 | 25 | 107 |
+| MD | ok | 346 | 247 | 0 | 2 | 8 |
+| Unes / U2 | ok | 149 | 147 | 0 | 1 | 19 |
+| Iper La grande i | ok | 632 | 213 | 0 | 9 | 60 |
+| Eurospin | ok | 283 | 219 | 0 | 25 | 96 |
 
-Totale prodotti nel catalogo: 2306
+Totale prodotti nel catalogo: 2305
 
 ## Esselunga
 - avviso: nessun prezzo nel PDF (forse fatto di immagini): https://www.esselunga.it/cdn/volantini/promozioni-9f2un4q2/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf
