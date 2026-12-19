@@ -1,15 +1,15 @@
-# Rapporto raccolta prezzi — 19/12/2026, 16:14:48
+# Rapporto raccolta prezzi — 19/12/2026, 20:22:38
 
 | Insegna | Stato | Prodotti | In offerta | Ricerche | Pagine | Secondi |
 |---|---|---|---|---|---|---|
-| Esselunga | ok | 388 | 25 | 0 | 15 | 85 |
-| Penny | ok | 69 | 42 | 0 | 1 | 1 |
-| MD | ok | 346 | 247 | 0 | 2 | 8 |
-| Unes / U2 | ok | 149 | 147 | 0 | 1 | 20 |
-| Iper La grande i | ok | 632 | 213 | 0 | 9 | 63 |
-| Eurospin | ok | 284 | 219 | 0 | 25 | 97 |
+| Esselunga | ok | 388 | 25 | 0 | 15 | 94 |
+| Penny | ok | 69 | 42 | 0 | 1 | 2 |
+| MD | ok | 346 | 247 | 0 | 2 | 12 |
+| Unes / U2 | ok | 294 | 287 | 0 | 1 | 37 |
+| Iper La grande i | ok | 632 | 213 | 0 | 9 | 69 |
+| Eurospin | ok | 284 | 219 | 0 | 25 | 110 |
 
-Totale prodotti nel catalogo: 2244
+Totale prodotti nel catalogo: 2389
 
 ## Esselunga
 - avviso: nessun prezzo nel PDF (forse fatto di immagini): https://www.esselunga.it/cdn/volantini/promozioni-9f2un4q2/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf
@@ -38,7 +38,7 @@ Totale prodotti nel catalogo: 2244
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.penny.it/offerte | 200 |  | 773162 | 69 |
+| https://www.penny.it/offerte | 200 |  | 776582 | 69 |
 
 ## MD
 
@@ -51,7 +51,7 @@ Totale prodotti nel catalogo: 2244
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.unes.it/it/volantino/186-fagnano-olona | 200 | Volantino Fagnano Olona Piazza Alfredo di Dio, 22, 21054 / Unes |  | 152 |
+| https://www.unes.it/it/volantino/186-fagnano-olona | 200 | Volantino Fagnano Olona Piazza Alfredo di Dio, 22, 21054 / Unes |  | 297 |
 
 ## Iper La grande i
 
