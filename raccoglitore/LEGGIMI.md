@@ -5,11 +5,17 @@ Visita i siti delle 12 insegne nel raggio di 10 km da Gornate Olona, legge prezz
 
 ## Quando gira
 
-- **Giro completo** ogni mattina alle 6:30 (dura circa 1 ora e mezza: prezzi pronti verso le 8:00): tutte le insegne attive,
-  pagine offerte e ricerca dei prodotti di `prodotti.txt`.
-- **Giri rapidi** alle 10:40, 13:40, 16:40 e 19:40 (un'ora dopo con l'ora legale): solo le insegne il cui
-  volantino si legge come dati (MD, Unes, Esselunga, Penny, Eurospin, Iper). Durano pochi minuti e
-  colgono le offerte che cambiano durante la giornata. Le altre insegne restano quelle del giro del mattino.
+GitHub avvia le esecuzioni programmate con ritardi anche di 5-6 ore e a volte le salta. Per questo il
+workflow ha molti "inviti" (ogni ora di notte e di giorno) e `orario.mjs` decide ogni volta, in base al
+catalogo pubblicato su `main`:
+
+- **Giro completo** appena possibile dopo l'1:00 italiana, se oggi non è ancora stato fatto (dura circa
+  20 minuti): tutte le insegne attive, pagine offerte e ricerca dei prodotti di `prodotti.txt`.
+  Se tutti gli inviti notturni arrivano in ritardo, lo recupera il primo invito del giorno.
+- **Giri rapidi** tra le 9:00 e le 22:00, quando l'ultimo catalogo ha più di 2 ore e mezza: solo le
+  insegne il cui volantino si legge come dati (MD, Unes, Esselunga, Penny, Eurospin, Iper). Durano pochi
+  minuti e colgono le offerte che cambiano durante la giornata. Le altre insegne restano quelle del giro completo.
+- Avviando il workflow a mano (*Run workflow*) si fa sempre quello che si sceglie.
 - L'app scarica da sola l'ultimo catalogo all'apertura, quando ci si torna e ogni 30 minuti.
 
 ## Come legge i prezzi

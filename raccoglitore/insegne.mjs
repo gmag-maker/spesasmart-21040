@@ -27,7 +27,9 @@ export const INSEGNE = [
     scopriOfferte: true,
     cap: '21043',
     attivo: true,
-    note: 'Spesa online (Drive/@Casa): catalogo completo con prezzi.'
+    // dal 17/12/2026 Cloudflare risponde 403 agli accessi dai server di GitHub (dal PC di casa funziona):
+    // resta attiva per riprendere da sola se il blocco cade; intanto si tengono i prezzi precedenti (14 giorni)
+    note: 'Spesa online (Drive/@Casa): catalogo completo con prezzi. Da GitHub spesso bloccata dalla protezione anti-bot.'
   },
   {
     insegna: 'Esselunga',
@@ -105,7 +107,9 @@ export const INSEGNE = [
     scopriOfferte: true,
     cap: '21040',
     attivo: true,
-    note: 'Spesa online: i prezzi possono dipendere dal punto vendita scelto.'
+    // dal 17/12/2026 volantino, promozioni e ricerca rispondono 403 ("Ci siamo quasi…", Cloudflare)
+    // agli accessi dai server di GitHub; dal PC di casa funzionano. Resta attiva per riprendere da sola.
+    note: 'Spesa online: i prezzi possono dipendere dal punto vendita scelto. Da GitHub spesso bloccata dalla protezione anti-bot.'
   },
   {
     insegna: 'Iper La grande i',
