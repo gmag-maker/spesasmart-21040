@@ -1,38 +1,21 @@
-# Rapporto raccolta prezzi — 20/12/2026, 16:32:00
+# Rapporto raccolta prezzi — 20/12/2026, 20:41:15
 
 | Insegna | Stato | Prodotti | In offerta | Ricerche | Pagine | Secondi |
 |---|---|---|---|---|---|---|
-| Esselunga | ok | 388 | 25 | 0 | 15 | 106 |
+| Esselunga | errore | 0 | 0 | 0 | 1 | 203 |
 | Penny | ok | 69 | 42 | 0 | 1 | 2 |
-| MD | ok | 346 | 247 | 0 | 2 | 13 |
-| Unes / U2 | ok | 294 | 287 | 0 | 1 | 37 |
-| Iper La grande i | ok | 632 | 213 | 0 | 9 | 72 |
-| Eurospin | ok | 284 | 219 | 0 | 25 | 110 |
+| MD | ok | 346 | 247 | 0 | 2 | 10 |
+| Unes / U2 | ok | 294 | 287 | 0 | 1 | 35 |
+| Iper La grande i | ok | 632 | 213 | 0 | 9 | 65 |
+| Eurospin | ok | 284 | 219 | 0 | 25 | 105 |
 
 Totale prodotti nel catalogo: 2389
 
 ## Esselunga
-- avviso: nessun prezzo nel PDF (forse fatto di immagini): https://www.esselunga.it/cdn/volantini/promozioni-9f2un4q2/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf
-- avviso: nessun prezzo nel PDF (forse fatto di immagini): https://www.esselunga.it/cdn/volantini/promozioni-pZ147t73/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf
-- avviso: nessun prezzo nel PDF (forse fatto di immagini): https://www.esselunga.it/cdn/volantini/promozioni-S7tQ1a8r/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf
+- ERRORE: scaricamento https://www.esselunga.it/it-it/promozioni/volantini.esselunga-di-venegono-venegono-inferiore.ven.html: apiRequestContext.get: Timeout 90000ms exceeded.
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.esselunga.it/it-it/promozioni/volantini.esselunga-di-venegono-venegono-inferiore.ven.html | 200 |  | 80309 | 0 |
-| https://www.esselunga.it/it-it/promozioni/volantini/volantino.buon-natale.2026.5.x3j7vn9q.ss.1.html | 200 |  | 23588 | 0 |
-| https://www.esselunga.it/cdn/volantini/promozioni-x3j7vn9q/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf | 200 |  | 8455541 | 171 |
-| https://www.esselunga.it/it-it/promozioni/volantini/volantino.concorso-di-natale.2026.5.9f2un4q2.ss.1.html | 200 |  | 23609 | 0 |
-| https://www.esselunga.it/cdn/volantini/promozioni-9f2un4q2/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf | 200 |  | 3110371 | 0 |
-| https://www.esselunga.it/it-it/promozioni/volantini/volantino.multimediale.2026.5.Xz7Eip22.ss.1.html | 200 |  | 23591 | 0 |
-| https://www.esselunga.it/cdn/volantini/promozioni-Xz7Eip22/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf | 200 |  | 4127835 | 106 |
-| https://www.esselunga.it/it-it/promozioni/volantini/volantino.pranzo-di-natale.2026.5.pZ147t73.ss.1.html | 200 |  | 23603 | 0 |
-| https://www.esselunga.it/cdn/volantini/promozioni-pZ147t73/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf | 200 |  | 8386250 | 0 |
-| https://www.esselunga.it/it-it/promozioni/volantini/volantino.sotto-albero.2026.5.S7tQ1a8r.ss.1.html | 200 |  | 23591 | 0 |
-| https://www.esselunga.it/cdn/volantini/promozioni-S7tQ1a8r/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf | 200 |  | 9764704 | 0 |
-| https://www.esselunga.it/it-it/promozioni/volantini/volantino.voglia-di-natale.2026.5.V4nU8ss1.ss.1.html | 200 |  | 23603 | 0 |
-| https://www.esselunga.it/cdn/volantini/promozioni-V4nU8ss1/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf | 200 |  | 3505065 | 77 |
-| https://www.esselunga.it/it-it/promozioni/volantini/volantino.convenienza.2024.1.Lt2p3Za1.ss.1.html | 200 |  | 23588 | 0 |
-| https://www.esselunga.it/cdn/volantini/promozioni-Lt2p3Za1/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf | 200 |  | 1047401 | 45 |
 
 ## Penny
 
