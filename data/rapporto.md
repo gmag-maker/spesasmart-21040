@@ -1,13 +1,13 @@
-# Rapporto raccolta prezzi — 21/12/2026, 10:00:25
+# Rapporto raccolta prezzi — 21/12/2026, 17:16:28
 
 | Insegna | Stato | Prodotti | In offerta | Ricerche | Pagine | Secondi |
 |---|---|---|---|---|---|---|
-| Esselunga | ok | 388 | 25 | 0 | 15 | 90 |
+| Esselunga | ok | 388 | 25 | 0 | 15 | 80 |
 | Penny | ok | 69 | 42 | 0 | 1 | 1 |
-| MD | ok | 346 | 247 | 0 | 2 | 11 |
-| Unes / U2 | ok | 294 | 287 | 0 | 1 | 35 |
+| MD | ok | 346 | 247 | 0 | 3 | 35 |
+| Unes / U2 | ok | 294 | 287 | 0 | 1 | 34 |
 | Iper La grande i | ok | 632 | 213 | 0 | 9 | 66 |
-| Eurospin | ok | 284 | 219 | 0 | 25 | 101 |
+| Eurospin | ok | 284 | 219 | 0 | 25 | 105 |
 
 Totale prodotti nel catalogo: 2402
 
@@ -38,14 +38,16 @@ Totale prodotti nel catalogo: 2402
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.penny.it/offerte | 200 |  | 773162 | 69 |
+| https://www.penny.it/offerte | 200 |  | 776582 | 69 |
 
 ## MD
+- avviso: sfogliatore MD non letto: uso l'indirizzo di riserva del volantino
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.mdspa.it/volantino/ | 200 | Volantino offerte supermercati MD |  | 0 |
-| https://www.mdspa.it/sfogliatore/?… | 200 | Sfogliatore • MD |  | 0 |
+| https://www.mdspa.it/volantino/ | 200 | Un momento, per favore… |  | 0 |
+| https://www.mdspa.it/sfogliatore/?… | 200 | Un momento, per favore… |  | 0 |
+| https://service-volantino.mdspa.it/nord_mac_nogas | 200 |  | 1179054 | 0 |
 
 ## Unes / U2
 
