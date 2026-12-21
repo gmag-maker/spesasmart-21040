@@ -540,12 +540,14 @@ export default function App() {
   const scegliSuggerimento = (s: Suggerimento) => {
     const pezzi = nuovoProdotto.split(/([,;])/);
     const unico = pezzi.length === 1;
-    pezzi[pezzi.length - 1] = (unico ? '' : ' ') + s.testo;
-    setNuovoProdotto(pezzi.join(''));
     if (unico) {
-      if (s.marca && !nuovoBrand.trim()) setNuovoBrand(s.marca);
-      if (s.formato && !nuovoFormato.trim()) setNewFormato(s.formato);
+      // un solo prodotto: toccare il suggerimento lo mette subito in lista (con marca e formato)
+      aggiungiSingolo(s.testo, nuovoBrand.trim() || s.marca || null, nuovoFormato.trim() || s.formato || null);
+      return;
     }
+    // più prodotti separati da virgola: il suggerimento completa l'ultimo, poi si preme +
+    pezzi[pezzi.length - 1] = ' ' + s.testo;
+    setNuovoProdotto(pezzi.join(''));
     setSuggerimentiAperti(false);
     setSuggerimentoAttivo(-1);
     prodottoInputRef.current?.focus();
@@ -687,6 +689,38 @@ export default function App() {
     versioneLista.current = null;
   };
 
+  const caricaListaRapida = (sl: (typeof SAMPLE_LISTS)[number]) => {
+    setArticoli(sl.articoli as Articolo[]);
+    setListTitle(sl.titolo);
+    setConfronti(null);
+    setFontiConsultate([]);
+    setInsegneNonVerificate([]);
+    setUltimaAggiornamento('');
+  };
+
+  // Aggiunge un prodotto e prepara il campo per il successivo
+  const aggiungiSingolo = (prodotto: string, marca: string | null, formato: string | null) => {
+    const item: Articolo = {
+      id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+      prodotto,
+      brand_preferito: marca,
+      confezioni: Math.max(1, parseInt(String(nuoveConfezioni), 10) || 1),
+      formato
+    };
+    setArticoli(prev => [...prev, item]);
+    ricordaProdotto(prodotto, marca, formato);
+    setStoricoProdotti(caricaStorico());
+    setSuggerimentiAperti(false);
+    setSuggerimentoAttivo(-1);
+    setNuovoProdotto('');
+    setNuovoBrand('');
+    setNewConfezioni(1);
+    setNewFormato('');
+    setConfronti(null);
+    localStorage.removeItem('spesasmart_ultimi_confronti');
+    prodottoInputRef.current?.focus();
+  };
+
   // Add manual article
   const aggiungiArticolo = (e: React.FormEvent) => {
     e.preventDefault();
@@ -812,6 +846,25 @@ export default function App() {
   }, [manualPrices]);
 
   // Run price comparison using local manual prices (PUNTO 12)
+  // dopo il confronto si scende da soli al risultato; se il pulsante "Confronta" non si vede,
+  // ne compare una copia fissa in basso
+  const risultatiRef = useRef<HTMLDivElement>(null);
+  const pulsanteConfrontaRef = useRef<HTMLButtonElement>(null);
+  const [scorriAiRisultati, setScorriAiRisultati] = useState(false);
+  const [pulsanteConfrontaVisibile, setPulsanteConfrontaVisibile] = useState(true);
+  useEffect(() => {
+    if (!scorriAiRisultati || !confronti) return;
+    setScorriAiRisultati(false);
+    requestAnimationFrame(() => risultatiRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [scorriAiRisultati, confronti]);
+  useEffect(() => {
+    const el = pulsanteConfrontaRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const oss = new IntersectionObserver(([v]) => setPulsanteConfrontaVisibile(v.isIntersecting), { threshold: 0.5 });
+    oss.observe(el);
+    return () => oss.disconnect();
+  }, []);
+
   const avviaConfronto = (_forceRefresh = false, listaDaUsare?: Articolo[]) => {
     const targetArticoli = listaDaUsare || articoli;
     if (!targetArticoli || targetArticoli.length === 0) {
@@ -900,6 +953,7 @@ export default function App() {
       setUltimaAggiornamento(new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }));
       setActiveTab('misto');
       setLoadingCompare(false);
+      setScorriAiRisultati(true);
     }, 200);
   };
 
@@ -1234,7 +1288,7 @@ export default function App() {
               )}
               <div className="text-xs text-slate-600 flex items-center gap-1 mt-1">
                 <Info className="w-3.5 h-3.5 text-emerald-700" />
-                Scegli un suggerimento (riempie anche marca e formato) o scrivi liberamente, poi premi + o Invio
+                Tocca un suggerimento per aggiungerlo subito, oppure scrivi e premi + (più prodotti: separali con la virgola)
               </div>
             </div>
             <div className="sm:col-span-3">
@@ -1299,8 +1353,19 @@ export default function App() {
               <span>AZIONI</span>
             </div>
             {articoli.length === 0 ? (
-              <div className="text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-500 text-xs">
-                Nessun articolo in lista. Scatta una foto o aggiungine uno sopra.
+              <div className="text-center py-6 px-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-600 text-xs space-y-3">
+                <p>Nessun articolo in lista. Scatta una foto, scrivi un prodotto sopra oppure parti da una lista pronta:</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {SAMPLE_LISTS.map((sl, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => caricaListaRapida(sl)}
+                      className="text-xs bg-white hover:bg-emerald-50 text-emerald-800 px-3 py-2 rounded-xl font-medium border border-emerald-200 transition"
+                    >
+                      {sl.titolo}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
@@ -1339,6 +1404,7 @@ export default function App() {
               <span>Confronto su <strong>{SUPERMARKETS_LIST.length} insegne</strong> entro {raggioKm} km da {posizione.etichetta}.</span>
             </div>
             <button
+              ref={pulsanteConfrontaRef}
               onClick={() => avviaConfronto(false)}
               disabled={loadingCompare || articoli.length === 0}
               className="w-full sm:w-auto bg-primario hover:bg-primario-scuro disabled:opacity-50 text-white font-bold px-6 py-3 rounded-2xl transition flex items-center justify-center gap-2 text-sm"
@@ -1356,159 +1422,6 @@ export default function App() {
               )}
             </button>
           </div>
-        </div>
-
-        {/* Passo 1 – Aggiorna prezzi e volantini */}
-        <div className="bg-white rounded-2xl p-5 border border-emerald-200 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-            <div>
-              <span className="text-xs font-bold text-emerald-800">Aggiornati in automatico</span>
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Database className={`w-5 h-5 text-primario ${loadingCatalogo ? 'animate-pulse' : ''}`} />
-                Prezzi e volantini
-              </h3>
-            </div>
-            <span className="text-xs text-slate-600 font-mono">
-              Oggi: {new Date().toLocaleDateString('it-IT')}
-            </span>
-          </div>
-
-          <div className="space-y-3">
-
-
-            {catalogoErrore && (
-              <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">
-                ❌ {catalogoErrore}
-              </div>
-            )}
-
-            <div className="text-xs text-slate-600 space-y-2 pt-1">
-              {catalogo ? (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-emerald-50/60 p-3 rounded-xl border border-emerald-200">
-                  <span>
-                    Prezzi raccolti il {new Date(catalogo.generatoIl).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} –{' '}
-                    <strong>{catalogo.prodotti.length}</strong> prodotti,{' '}
-                    <strong>{catalogo.prodotti.filter(p => p.inOfferta && isOffertaValidaOggi(p.validoFino)).length}</strong> offerte valide,{' '}
-                    <strong>{Object.values(catalogo.insegne).filter(i => i.prodotti > 0).length}</strong> insegne con prezzi
-                  </span>
-                  <button
-                    onClick={() => setMostraImpostazioniCatalogo(!mostraImpostazioniCatalogo)}
-                    className="text-xs font-semibold text-emerald-800 underline self-start sm:self-auto"
-                  >
-                    {mostraImpostazioniCatalogo ? 'Nascondi dettagli' : 'Dettaglio insegne'}
-                  </button>
-                </div>
-              ) : (
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 font-medium">
-                  {loadingCatalogo ? '⏳ Scarico gli ultimi prezzi raccolti…' : "⚠️ Prezzi non ancora scaricati: controlla la connessione, l'app riprova da sola."}
-                </div>
-              )}
-
-              {catalogo && (() => {
-                // la raccolta automatica gira ogni giorno (più volte): si avvisa se è ferma da oltre 36 ore
-                const giorni = (Date.now() - new Date(catalogo.generatoIl).getTime()) / 86400000;
-                if (giorni > 1.5) {
-                  return (
-                    <div className="p-3 bg-amber-100 border border-amber-300 rounded-xl text-amber-950 font-bold text-xs flex items-center gap-2">
-                      <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
-                      Prezzi raccolti {giorni < 2 ? 'più di un giorno' : `${Math.floor(giorni)} giorni`} fa: la raccolta automatica potrebbe non essere andata a buon fine: controlla la scheda Actions su GitHub.
-                    </div>
-                  );
-                }
-                return null;
-              })()}
-            </div>
-
-            {mostraImpostazioniCatalogo && (
-              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
-                <div className="font-bold text-slate-800 flex items-center justify-between">
-                  <span>Stato per insegna ({SUPERMARKETS_LIST.length} vicine):</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {SUPERMARKETS_LIST.map(st => {
-                    const info = catalogo?.insegne?.[st.insegna];
-                    const stato = info?.stato;
-                    const isCorso = loadingCatalogo;
-                    // stati del raccoglitore: ok, precedente (dati di una raccolta precedente), vuoto, errore, scaduto
-                    const hasProd = !!info && info.prodotti > 0;
-                    const dataAgg = info?.aggiornatoIl ? new Date(info.aggiornatoIl).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
-                    const motivoErrore = !info ? 'non raccolta: prezzi a mano'
-                      : stato === 'scaduto' ? 'prezzi scaduti'
-                      : info.errori?.[0] || 'nessun prezzo: inserisci a mano';
-
-                    return (
-                      <div key={st.id} className="p-2 bg-white border border-slate-200 rounded-lg flex items-center justify-between gap-1">
-                        <span className="font-semibold text-slate-800 truncate">{st.insegna}</span>
-                        <span className={`text-xs font-bold truncate ${isCorso ? 'text-amber-600 animate-pulse' : hasProd ? 'text-emerald-700' : 'text-red-600'}`}>
-                          {isCorso ? 'in corso…' : hasProd ? `✓ ${info!.prodotti} prod., ${info!.offerte} off.${dataAgg ? ` (${dataAgg})` : ''}` : `✗ ${motivoErrore}`}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Sample Lists quick loader */}
-        <div className="bg-white rounded-2xl p-4 border border-emerald-100 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
-            <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
-            <span>Liste rapide consigliate:</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {SAMPLE_LISTS.map((sl, idx) => (
-              <button
-                key={idx}
-                onClick={() => {
-                  setArticoli(sl.articoli as Articolo[]);
-                  setListTitle(sl.titolo);
-                  setConfronti(null);
-                  setFontiConsultate([]);
-                  setInsegneNonVerificate([]);
-                  setUltimaAggiornamento('');
-                }}
-                className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-xl font-medium border border-emerald-200 transition"
-              >
-                {sl.titolo}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Lista comune */}
-        <div className="bg-white rounded-2xl p-4 border border-emerald-200 space-y-2">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-primario shrink-0" />
-              <div>
-                <h3 className="text-base font-bold text-slate-900">
-                  {codiceLista ? 'Lista comune attiva' : 'Lista comune'}
-                </h3>
-                <p className="text-xs text-slate-600">
-                  {codiceLista
-                    ? 'Chi apre il link vede e modifica questa stessa lista, in tempo reale.'
-                    : 'Usa la stessa lista su due telefoni: chi la apre dal link vede le stesse modifiche.'}
-                </p>
-              </div>
-            </div>
-            {codiceLista ? (
-              <div className="flex gap-2">
-                <button onClick={condividiLista} className="bg-primario hover:bg-primario-scuro text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center gap-2">
-                  <Share2 className="w-4 h-4 text-amber-300" /> Invia il link
-                </button>
-                <button onClick={esciListaComune} className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2.5 px-3 rounded-xl text-sm">
-                  Esci
-                </button>
-              </div>
-            ) : (
-              <button onClick={creaListaComune} className="bg-primario hover:bg-primario-scuro text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center gap-2">
-                <Users className="w-4 h-4 text-amber-300" /> Crea lista comune
-              </button>
-            )}
-          </div>
-          {statoLista && <p className="text-xs text-slate-600">{statoLista}</p>}
         </div>
 
         {/* Error Message Box for Price Comparison */}
@@ -1536,7 +1449,7 @@ export default function App() {
 
         {/* Results Section */}
         {confronti && !compareErrorMessage && (
-          <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-5 animate-fade-in">
+          <div ref={risultatiRef} className="bg-white rounded-2xl p-5 border border-slate-200 space-y-5 animate-fade-in scroll-mt-20">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
               <div>
                 <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
@@ -2233,7 +2146,173 @@ export default function App() {
           </div>
         )}
 
+        {/* Passo 1 – Aggiorna prezzi e volantini */}
+        <div className="bg-white rounded-2xl p-5 border border-emerald-200 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+            <div>
+              <span className="text-xs font-bold text-emerald-800">Aggiornati in automatico</span>
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Database className={`w-5 h-5 text-primario ${loadingCatalogo ? 'animate-pulse' : ''}`} />
+                Prezzi e volantini
+              </h3>
+            </div>
+            <span className="text-xs text-slate-600 font-mono">
+              Oggi: {new Date().toLocaleDateString('it-IT')}
+            </span>
+          </div>
+
+          <div className="space-y-3">
+
+
+            {catalogoErrore && (
+              <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">
+                ❌ {catalogoErrore}
+              </div>
+            )}
+
+            <div className="text-xs text-slate-600 space-y-2 pt-1">
+              {catalogo ? (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-emerald-50/60 p-3 rounded-xl border border-emerald-200">
+                  <span>
+                    Prezzi raccolti il {new Date(catalogo.generatoIl).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} –{' '}
+                    <strong>{catalogo.prodotti.length}</strong> prodotti,{' '}
+                    <strong>{catalogo.prodotti.filter(p => p.inOfferta && isOffertaValidaOggi(p.validoFino)).length}</strong> offerte valide,{' '}
+                    <strong>{Object.values(catalogo.insegne).filter(i => i.prodotti > 0).length}</strong> insegne con prezzi
+                  </span>
+                  <button
+                    onClick={() => setMostraImpostazioniCatalogo(!mostraImpostazioniCatalogo)}
+                    className="text-xs font-semibold text-emerald-800 underline self-start sm:self-auto"
+                  >
+                    {mostraImpostazioniCatalogo ? 'Nascondi dettagli' : 'Dettaglio insegne'}
+                  </button>
+                </div>
+              ) : (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 font-medium">
+                  {loadingCatalogo ? '⏳ Scarico gli ultimi prezzi raccolti…' : "⚠️ Prezzi non ancora scaricati: controlla la connessione, l'app riprova da sola."}
+                </div>
+              )}
+
+              {catalogo && (() => {
+                // la raccolta automatica gira ogni giorno (più volte): si avvisa se è ferma da oltre 36 ore
+                const giorni = (Date.now() - new Date(catalogo.generatoIl).getTime()) / 86400000;
+                if (giorni > 1.5) {
+                  return (
+                    <div className="p-3 bg-amber-100 border border-amber-300 rounded-xl text-amber-950 font-bold text-xs flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
+                      Prezzi raccolti {giorni < 2 ? 'più di un giorno' : `${Math.floor(giorni)} giorni`} fa: la raccolta automatica potrebbe non essere andata a buon fine: controlla la scheda Actions su GitHub.
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+            </div>
+
+            {mostraImpostazioniCatalogo && (
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-2 text-xs">
+                <div className="font-bold text-slate-800 flex items-center justify-between">
+                  <span>Stato per insegna ({SUPERMARKETS_LIST.length} vicine):</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {SUPERMARKETS_LIST.map(st => {
+                    const info = catalogo?.insegne?.[st.insegna];
+                    const stato = info?.stato;
+                    const isCorso = loadingCatalogo;
+                    // stati del raccoglitore: ok, precedente (dati di una raccolta precedente), vuoto, errore, scaduto
+                    const hasProd = !!info && info.prodotti > 0;
+                    const dataAgg = info?.aggiornatoIl ? new Date(info.aggiornatoIl).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
+                    const motivoErrore = !info ? 'non raccolta: prezzi a mano'
+                      : stato === 'scaduto' ? 'prezzi scaduti'
+                      : info.errori?.[0] || 'nessun prezzo: inserisci a mano';
+
+                    return (
+                      <div key={st.id} className="p-2 bg-white border border-slate-200 rounded-lg flex items-center justify-between gap-1">
+                        <span className="font-semibold text-slate-800 truncate">{st.insegna}</span>
+                        <span className={`text-xs font-bold truncate ${isCorso ? 'text-amber-600 animate-pulse' : hasProd ? 'text-emerald-700' : 'text-red-600'}`}>
+                          {isCorso ? 'in corso…' : hasProd ? `✓ ${info!.prodotti} prod., ${info!.offerte} off.${dataAgg ? ` (${dataAgg})` : ''}` : `✗ ${motivoErrore}`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Sample Lists quick loader */}
+        <div className="bg-white rounded-2xl p-4 border border-emerald-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
+            <Sparkles className="w-4 h-4 text-amber-500 animate-pulse" />
+            <span>Liste rapide consigliate:</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {SAMPLE_LISTS.map((sl, idx) => (
+              <button
+                key={idx}
+                onClick={() => caricaListaRapida(sl)}
+                className="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-1.5 rounded-xl font-medium border border-emerald-200 transition"
+              >
+                {sl.titolo}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Lista comune */}
+        <div className="bg-white rounded-2xl p-4 border border-emerald-200 space-y-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Users className="w-5 h-5 text-primario shrink-0" />
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  {codiceLista ? 'Lista comune attiva' : 'Lista comune'}
+                </h3>
+                <p className="text-xs text-slate-600">
+                  {codiceLista
+                    ? 'Chi apre il link vede e modifica questa stessa lista, in tempo reale.'
+                    : 'Usa la stessa lista su due telefoni: chi la apre dal link vede le stesse modifiche.'}
+                </p>
+              </div>
+            </div>
+            {codiceLista ? (
+              <div className="flex gap-2">
+                <button onClick={condividiLista} className="bg-primario hover:bg-primario-scuro text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center gap-2">
+                  <Share2 className="w-4 h-4 text-amber-300" /> Invia il link
+                </button>
+                <button onClick={esciListaComune} className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2.5 px-3 rounded-xl text-sm">
+                  Esci
+                </button>
+              </div>
+            ) : (
+              <button onClick={creaListaComune} className="bg-primario hover:bg-primario-scuro text-white font-bold py-2.5 px-4 rounded-xl text-sm flex items-center gap-2">
+                <Users className="w-4 h-4 text-amber-300" /> Crea lista comune
+              </button>
+            )}
+          </div>
+          {statoLista && <p className="text-xs text-slate-600">{statoLista}</p>}
+        </div>
+
       </main>
+
+      {/* Pulsante "Confronta" sempre a portata di pollice quando quello della lista non si vede */}
+      {articoli.length > 0 && !confronti && !pulsanteConfrontaVisibile && (
+        <div
+          className="fixed bottom-0 inset-x-0 z-30 px-4 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          style={{ background: 'linear-gradient(to top, var(--color-pagina) 65%, transparent)' }}
+        >
+          <button
+            onClick={() => avviaConfronto(false)}
+            disabled={loadingCompare}
+            className="max-w-4xl mx-auto w-full bg-primario hover:bg-primario-scuro disabled:opacity-50 text-white font-bold px-6 py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-sm"
+          >
+            {loadingCompare ? (
+              <><RefreshCw className="w-4 h-4 animate-spin text-amber-300" /> {loadingProgress || 'Analisi in corso...'}</>
+            ) : (
+              <><TrendingDown className="w-4 h-4 text-amber-300" /> Confronta prezzi · {articoli.length} {articoli.length === 1 ? 'articolo' : 'articoli'}</>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* OCR Review Modal: Controlla la lista */}
       {reviewingOcr && (
