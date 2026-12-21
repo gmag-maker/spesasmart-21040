@@ -1,29 +1,15 @@
-# Rapporto raccolta prezzi — 21/12/2026, 03:23:58
+# Rapporto raccolta prezzi — 21/12/2026, 10:00:25
 
 | Insegna | Stato | Prodotti | In offerta | Ricerche | Pagine | Secondi |
 |---|---|---|---|---|---|---|
-| Tigros | vuoto | 0 | 0 | 1 | 2 | 12 |
-| Esselunga | ok | 388 | 25 | 0 | 15 | 99 |
-| Lidl | ok | 26 | 19 | 40 | 49 | 365 |
-| Penny | ok | 69 | 42 | 0 | 1 | 2 |
+| Esselunga | ok | 388 | 25 | 0 | 15 | 90 |
+| Penny | ok | 69 | 42 | 0 | 1 | 1 |
 | MD | ok | 346 | 247 | 0 | 2 | 11 |
-| Unes / U2 | ok | 294 | 287 | 0 | 1 | 38 |
-| Carrefour Market | vuoto | 0 | 0 | 40 | 5 | 80 |
-| Iper La grande i | ok | 632 | 213 | 0 | 9 | 65 |
-| Eurospin | ok | 284 | 219 | 0 | 25 | 106 |
-| Aldi | ok | 229 | 6 | 40 | 51 | 314 |
+| Unes / U2 | ok | 294 | 287 | 0 | 1 | 35 |
+| Iper La grande i | ok | 632 | 213 | 0 | 9 | 66 |
+| Eurospin | ok | 284 | 219 | 0 | 25 | 101 |
 
 Totale prodotti nel catalogo: 2402
-
-## Tigros
-- avviso: pagina bloccata dal sito (protezione anti-bot): https://www.tigros.it/
-- avviso: pagina bloccata dal sito (protezione anti-bot): https://www.tigros.it/
-- avviso: casella di ricerca non trovata sulla home
-
-| Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
-|---|---|---|---|---|
-| https://www.tigros.it/ | 403 | Attention Required! / Cloudflare ⚠️ bloccata | 695 | 0 |
-| https://www.tigros.it/ | 403 | Attention Required! / Cloudflare ⚠️ bloccata | 695 | 0 |
 
 ## Esselunga
 - avviso: nessun prezzo nel PDF (forse fatto di immagini): https://www.esselunga.it/cdn/volantini/promozioni-9f2un4q2/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf
@@ -32,7 +18,7 @@ Totale prodotti nel catalogo: 2402
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.esselunga.it/it-it/promozioni/volantini.esselunga-di-venegono-venegono-inferiore.ven.html | 200 |  | 80057 | 0 |
+| https://www.esselunga.it/it-it/promozioni/volantini.esselunga-di-venegono-venegono-inferiore.ven.html | 200 |  | 80219 | 0 |
 | https://www.esselunga.it/it-it/promozioni/volantini/volantino.buon-natale.2026.5.x3j7vn9q.ss.1.html | 200 |  | 23588 | 0 |
 | https://www.esselunga.it/cdn/volantini/promozioni-x3j7vn9q/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf | 200 |  | 8455541 | 171 |
 | https://www.esselunga.it/it-it/promozioni/volantini/volantino.concorso-di-natale.2026.5.9f2un4q2.ss.1.html | 200 |  | 23609 | 0 |
@@ -48,41 +34,11 @@ Totale prodotti nel catalogo: 2402
 | https://www.esselunga.it/it-it/promozioni/volantini/volantino.convenienza.2024.1.Lt2p3Za1.ss.1.html | 200 |  | 23588 | 0 |
 | https://www.esselunga.it/cdn/volantini/promozioni-Lt2p3Za1/Zona1-SS-Vol1/files/assets/common/downloads/volantino_esselunga.pdf | 200 |  | 1047401 | 45 |
 
-## Lidl
-
-| Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
-|---|---|---|---|---|
-| https://www.lidl.it/ | 200 | Offerte / Lidl Italia | 3743 | 5 |
-| https://www.lidl.it/c/volantino-lidl/s10018048 | 200 | Volantino Lidl / Lidl Italia | 3531 | 0 |
-| https://accounts.lidl.com/Account/Login?… | 200 | Lidl Plus Account - Accesso | 209 | 0 |
-| https://www.lidl.it/c/store/lidl-mega-offerte-kw-51-26/a10109223 | 200 | Lidl Mega Offerte / Lidl Italia | 2361 | 4 |
-| https://www.lidl.it/c/newsletter/s10017039 | 200 | Newsletter / Lidl Italia | 2983 | 0 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: latte intero parmalat | 1833 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: latte fresco | 1995 | 6 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: latte fresco intero | 1949 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: latte fresco parzialmente scremato | 1928 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: latte alta qualità | 1955 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: spaghetti barilla | 1940 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: passata di pomodoro mutti | 1890 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: petto di pollo | 1945 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: petto di pollo a fette | 1919 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: fettine di pollo | 1980 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: pollo petto intero | 1887 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: olio extravergine di oliva | 2053 | 6 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: mele golden | 1838 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: caffè macinato lavazza | 1837 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: biscotti mulino bianco | 1991 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: carta igienica regina | 1910 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: acqua naturale levissima | 1890 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: latte zymil | 1894 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: yogurt greco fage | 1935 | 5 |
-| https://www.lidl.it/q/search?… | 200 | Risultati di ricerca su Lidl.it per: uova | 3235 | 13 |
-
 ## Penny
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.penny.it/offerte | 200 |  | 776582 | 69 |
+| https://www.penny.it/offerte | 200 |  | 773162 | 69 |
 
 ## MD
 
@@ -96,18 +52,6 @@ Totale prodotti nel catalogo: 2402
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
 | https://www.unes.it/it/volantino/186-fagnano-olona | 200 | Volantino Fagnano Olona Piazza Alfredo di Dio, 22, 21054 / Unes |  | 297 |
-
-## Carrefour Market
-- avviso: pagina bloccata dal sito (protezione anti-bot): https://www.carrefour.it/search
-- avviso: casella di ricerca non trovata sulla home
-
-| Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
-|---|---|---|---|---|
-| https://www.carrefour.it/ | 403 | Ci siamo quasi… | 289 | 0 |
-| https://www.carrefour.it/search?… | 403 | Ci siamo quasi… | 289 | 0 |
-| https://www.carrefour.it/ | 200 | Carrefour Italia Sito Ufficiale - carrefour.it | 1743 | 0 |
-| https://www.carrefour.it/search?… | 200 | Attention Required! / Cloudflare ⚠️ bloccata | 689 | 0 |
-| https://www.carrefour.it/ | 403 | Ci siamo quasi… | 289 | 0 |
 
 ## Iper La grande i
 
@@ -148,33 +92,3 @@ Totale prodotti nel catalogo: 2402
 | https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284193 | 0 |
 | https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 286666 | 0 |
 | https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 238269 | 284 |
-
-## Aldi
-
-| Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
-|---|---|---|---|---|
-| https://www.aldi.it/ | 200 | ALDI IT / Spendi meno, vivi meglio | 3885 | 24 |
-| https://www.aldi.it/offerte-settimanali/offerte-di-questa-settimana | 200 | Offerte ALDI di questa settimana | 1512 | 0 |
-| https://www.aldi.it/prodotti/prezzi-bloccati-fino-a-fine-anno/k/1588161439265069 | 200 | Prezzi bloccati fino a fine anno | 3497 | 22 |
-| https://www.aldi.it/volantino-online | 200 | Sfoglia il volantino settimanale ALDI | 5000 | 0 |
-| https://www.aldi.it/offerte-settimanali | 200 | Scopri le offerte settimanali dei supermercati ALDI | 4026 | 0 |
-| https://www.aldi.it/offerte-settimanali/offerte-della-prossima-settimana | 200 | Offerte ALDI della prossima settimana | 1509 | 0 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 4276 | 21 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 4937 | 30 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 5000 | 32 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 5000 | 30 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 4411 | 23 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 2013 | 2 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 5000 | 64 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 5000 | 64 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 5000 | 62 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 5000 | 64 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 5000 | 38 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 5000 | 64 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 4947 | 26 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 4228 | 19 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 5000 | 54 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 2173 | 5 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 3402 | 11 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 4078 | 19 |
-| https://www.aldi.it/risultati?… | 200 | Ricerca | 2758 | 12 |
