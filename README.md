@@ -22,8 +22,9 @@ vicini a te, e calcola il giro spesa più conveniente contando anche i km. Grati
   chi lo apre usa la stessa lista, aggiornata ogni 10 secondi. I dati stanno su Supabase
   (piano gratuito, progetto `spesasmart`): tabella `liste`, leggibile solo con il codice
   tramite le funzioni `leggi_lista` e `salva_lista`. Chi ha il link può modificare la lista.
-- **Foto della lista** (facoltativa): con una chiave Gemini del piano gratuito e il server avviato.
-  Sulla versione pubblicata su GitHub Pages la lista si scrive a mano.
+- **Foto della lista**: il testo si legge sul telefono (OCR gratuito, senza chiave) e si controlla
+  prima di usarlo; meglio scrivere in stampatello. Con il server avviato e una chiave Gemini del
+  piano gratuito la legge Gemini, più precisa con la scrittura a mano.
 
 ## Pubblicazione gratuita su GitHub Pages
 
@@ -39,7 +40,7 @@ npm install
 npm run dev
 ```
 
-Per la lettura della foto copia `.env.example` in `.env` e metti la tua `GEMINI_API_KEY`.
+Per leggere la foto con Gemini (facoltativo) copia `.env.example` in `.env` e metti la tua `GEMINI_API_KEY`.
 
 ## Raccoglitore prezzi
 

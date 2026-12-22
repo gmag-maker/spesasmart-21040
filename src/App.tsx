@@ -53,7 +53,8 @@ import {
 } from './posizione';
 import { ottimizzaPercorso, type TabellaPrezzi } from './percorso';
 import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
-import { indiceCatalogo, cercaSuggerimenti, caricaStorico, ricordaProdotto, marcheNote, type Suggerimento } from './suggerimenti';
+import { leggiLavagna } from './lavagna';
+import { indiceCatalogo, cercaSuggerimenti, caricaStorico, ricordaProdotto, marcheNote, COMUNI, type Suggerimento } from './suggerimenti';
 import type { ProdottoCatalogo } from './catalogo';
 import {
   Catalogo,
@@ -219,6 +220,16 @@ function resizeImage(file: File): Promise<string> {
   });
 }
 
+// Lettura con Gemini tramite il server (solo se è avviato e ha la chiave)
+async function leggiConServer(file: File): Promise<any[]> {
+  const res = await fetch('/api/parse-list', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ imageBase64: await resizeImage(file), mimeType: 'image/jpeg' })
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).articoli || [];
+}
 
 function getPriceStatus(timestamp: number) {
   const now = Date.now();
@@ -356,6 +367,7 @@ export default function App() {
   const [reviewingOcr, setReviewingOcr] = useState(false);
   const [extractedOcrItems, setExtractedOcrItems] = useState<any[]>([]);
   const [ocrErrorMessage, setOcrErrorMessage] = useState('');
+  const [statoLettura, setStatoLettura] = useState('');
   const [compareErrorMessage, setCompareErrorMessage] = useState('');
   const [confronti, setConfronti] = useState<ConfrontoPrezzo[] | null>(null);
   const [fontiConsultate, setFontiConsultate] = useState<Array<{ title: string; uri: string }>>([]);
@@ -774,30 +786,27 @@ export default function App() {
   // Handle image selection & OCR with canvas resize
   const handleImageSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ''; // così si può riscegliere la stessa foto
     if (!file) return;
 
     const previewUrl = URL.createObjectURL(file);
     setPhotoThumbnail(previewUrl);
     setLoadingParse(true);
+    setStatoLettura('');
     setOcrErrorMessage('');
 
     try {
-      const base64String = await resizeImage(file);
-      const res = await fetch('/api/parse-list', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: base64String,
-          mimeType: file.type || 'image/jpeg'
-        })
-      });
-      if (res.status === 404) throw new Error('La lettura della foto funziona solo con il server: scrivi gli articoli a mano.');
-      const data = await res.json();
-      if (!res.ok || !data.articoli || data.articoli.length === 0) {
-        throw new Error(data.error || 'Riprova la foto');
+      let letti: any[] | null = null;
+      // Su GitHub Pages (indirizzo con sottocartella) il server non c'è: la foto resta sul telefono.
+      if (import.meta.env.BASE_URL === '/') letti = await leggiConServer(file).catch(() => null);
+      if (!letti?.length) {
+        letti = await leggiLavagna(file, [...COMUNI, ...storicoProdotti.map(s => s.testo)], setStatoLettura);
+      }
+      if (!letti.length) {
+        throw new Error('Non riesco a leggere la lavagnetta: prova più da vicino, senza riflessi e in stampatello, oppure scrivi gli articoli a mano.');
       }
 
-      setExtractedOcrItems(data.articoli.map((a: any, idx: number) => ({
+      setExtractedOcrItems(letti.map((a: any, idx: number) => ({
         id: `${Date.now()}-${idx}`,
         prodotto: a.prodotto || '',
         brand_preferito: a.brand_preferito || null,
@@ -1217,8 +1226,8 @@ export default function App() {
           {loadingParse && (
             <div className="p-6 bg-emerald-50 border border-emerald-200 rounded-2xl text-center space-y-2 animate-pulse">
               <Sparkles className="w-8 h-8 text-primario mx-auto animate-spin" />
-              <p className="text-sm font-bold text-emerald-900">Gemini IA sta analizzando la lista...</p>
-              <p className="text-xs text-emerald-700">Riconoscimento articoli, marche e quantità in corso.</p>
+              <p className="text-sm font-bold text-emerald-900">Sto leggendo la lista…</p>
+              <p className="text-xs text-emerald-700">{statoLettura || 'Riconoscimento articoli e quantità in corso.'}</p>
             </div>
           )}
 

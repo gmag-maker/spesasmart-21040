@@ -21,7 +21,7 @@ const CHIAVE_STORICO = 'spesasmart_storico_prodotti';
 const MAX_STORICO = 150;
 
 // prodotti comuni, scritti in modo generico (si abbinano bene con tutte le insegne)
-const COMUNI = [
+export const COMUNI = [
   'Latte parzialmente scremato', 'Latte intero', 'Latte fresco intero', 'Latte fresco parzialmente scremato',
   'Latte senza lattosio', 'Yogurt bianco', 'Yogurt alla frutta', 'Yogurt greco', 'Burro', 'Panna da cucina',
   'Latte di capra', 'Yogurt di capra', 'Caprino fresco', 'Ricotta di capra', 'Formaggio di capra', 'Formaggio stagionato di capra',
