@@ -72,7 +72,7 @@ export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[])
       let formato: string | null = null;
       let confezioni = 1;
       // errori tipici sui numeri: "S00" per "500", la "g" letta come 9 o 3
-      t = t.replace(/\b[S5][O0]{2}\b/g, '500').replace(/\b([1-9]\d0)\s+[93](?!\S)/g, '$1 g');
+      t = t.replace(/\b[S5][O0]{2}\b/g, '500').replace(/\b([1-9]\d0)\s+[934](?!\S)/g, '$1 g');
 
       const f = t.match(RE_FORMATO);
       if (f) {
@@ -89,7 +89,7 @@ export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[])
       }
 
       // lettere isolate: di solito una cifra letta male ("uova è" per "uova 6")
-      const senzaLettere = t.replace(/(?<=^|\s)[A-Za-zÀ-ÿ](?=\s|$)/g, ' ');
+      const senzaLettere = t.replace(/(?<=^|\s)(?:[x×][éèòóàùì]|[A-Za-zÀ-ÿ])(?=\s|$)/gi, ' ');
       const perso = senzaLettere !== t;
       t = senzaLettere;
 
@@ -123,13 +123,49 @@ export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[])
   return out;
 }
 
+// ---------- più letture della stessa foto ----------
+
+export interface RigaPosta extends RigaLavagna {
+  y: number; // centro della riga rispetto all'altezza della foto (0-1)
+  h: number; // altezza della riga (0-1)
+}
+
+/** Più è alto, più la riga sembra letta bene: prodotti noti, quantità o formato, fiducia. */
+function voto(r: RigaLavagna, prodottiNoti: string[]): number {
+  const articoli = estraiListaDaRighe([r], prodottiNoti);
+  if (!articoli.length) return 0;
+  const note = new Set(prodottiNoti.flatMap(n => normalizza(n).split(' ')));
+  const parole = articoli.flatMap(a => normalizza(a.prodotto).split(' '));
+  const conosciute = parole.filter(p => note.has(p)).length / Math.max(1, parole.length);
+  const dettagli = articoli.some(a => a.formato || a.confezioni > 1) ? 0.6 : 0;
+  return 1 + 2 * conosciute + dettagli + r.fiducia / 100;
+}
+
+/** Unisce le letture: per ogni riga della lavagna tiene la versione con il voto più alto. */
+export function scegliRighe(letture: RigaPosta[][], prodottiNoti: string[]): RigaLavagna[] {
+  const gruppi: { y: number; h: number; riga: RigaPosta; voto: number }[] = [];
+  for (const lettura of letture) {
+    for (const riga of lettura) {
+      const v = voto(riga, prodottiNoti);
+      if (!v) continue;
+      const g = gruppi.find(g => Math.abs(g.y - riga.y) < Math.max(g.h, riga.h) / 2);
+      if (!g) gruppi.push({ y: riga.y, h: riga.h, riga, voto: v });
+      else if (v > g.voto) { g.riga = riga; g.voto = v; }
+    }
+  }
+  return gruppi.sort((a, b) => a.y - b.y).map(g => g.riga);
+}
+
 // ---------- lettura della foto (solo nel browser) ----------
+
+// lato lungo (pixel) delle letture: ognuna sbaglia cose diverse
+const LATI = [900, 650, 1200];
 
 /**
  * Foto in scritta nera su fondo bianco: ogni punto si confronta con la media dei dintorni,
  * così ombre e riflessi pesano meno; le lavagne scure (gesso) vengono invertite.
  */
-async function preparaFoto(file: File): Promise<HTMLCanvasElement> {
+async function preparaFoto(file: File, lato: number): Promise<HTMLCanvasElement> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -138,7 +174,7 @@ async function preparaFoto(file: File): Promise<HTMLCanvasElement> {
       img.onerror = () => no(new Error('Questa immagine non si apre: usa una foto JPG o PNG.'));
       img.src = url;
     });
-    const scala = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+    const scala = Math.min(1, lato / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(1, Math.round(img.naturalWidth * scala));
     const h = Math.max(1, Math.round(img.naturalHeight * scala));
     const canvas = document.createElement('canvas');
@@ -188,23 +224,35 @@ async function preparaFoto(file: File): Promise<HTMLCanvasElement> {
   }
 }
 
-export async function leggiLavagna(file: File, prodottiNoti: string[], avanza: (testo: string) => void): Promise<ArticoloLavagna[]> {
+export async function leggiLavagna(
+  file: File, prodottiNoti: string[], avanza: (testo: string) => void, lati = LATI
+): Promise<ArticoloLavagna[]> {
   avanza('Preparo la foto…');
-  const foto = await preparaFoto(file);
   const { createWorker, PSM } = await import('tesseract.js');
+  let passata = 0;
   const worker = await createWorker('ita', 1, {
     logger: (m: any) => avanza(m?.status === 'recognizing text'
-      ? `Leggo la lavagnetta… ${Math.round((m.progress || 0) * 100)}%`
+      ? `Leggo la lavagnetta… ${Math.round(((passata + (m.progress || 0)) / lati.length) * 100)}%`
       : 'Preparo il lettore (la prima volta scarica circa 15 MB)…')
   });
   try {
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_COLUMN });
-    const { data } = await worker.recognize(foto, {}, { blocks: true, text: true });
-    const righe: RigaLavagna[] = [];
-    for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) {
-      righe.push({ testo: l.text, fiducia: l.confidence });
+    const letture: RigaPosta[][] = [];
+    for (passata = 0; passata < lati.length; passata++) {
+      const foto = await preparaFoto(file, lati[passata]);
+      const { data } = await worker.recognize(foto, {}, { blocks: true, text: true });
+      const righe: RigaPosta[] = [];
+      for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) {
+        righe.push({
+          testo: l.text,
+          fiducia: l.confidence,
+          y: (l.bbox.y0 + l.bbox.y1) / 2 / foto.height,
+          h: (l.bbox.y1 - l.bbox.y0) / foto.height
+        });
+      }
+      letture.push(righe);
     }
-    return estraiListaDaRighe(righe, prodottiNoti);
+    return estraiListaDaRighe(scegliRighe(letture, prodottiNoti), prodottiNoti);
   } finally {
     await worker.terminate();
   }
