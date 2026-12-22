@@ -1,13 +1,13 @@
-# Rapporto raccolta prezzi — 22/12/2026, 12:44:40
+# Rapporto raccolta prezzi — 22/12/2026, 15:42:47
 
 | Insegna | Stato | Prodotti | In offerta | Ricerche | Pagine | Secondi |
 |---|---|---|---|---|---|---|
-| Esselunga | ok | 388 | 25 | 0 | 15 | 104 |
-| Penny | ok | 69 | 42 | 0 | 1 | 2 |
-| MD | ok | 346 | 247 | 0 | 2 | 11 |
+| Esselunga | ok | 388 | 25 | 0 | 15 | 95 |
+| Penny | ok | 69 | 42 | 0 | 1 | 1 |
+| MD | ok | 346 | 247 | 0 | 2 | 15 |
 | Unes / U2 | ok | 294 | 287 | 0 | 1 | 37 |
-| Iper La grande i | ok | 632 | 213 | 0 | 9 | 77 |
-| Eurospin | ok | 284 | 219 | 0 | 25 | 76 |
+| Iper La grande i | ok | 632 | 213 | 0 | 9 | 68 |
+| Eurospin | ok | 284 | 219 | 0 | 25 | 113 |
 
 Totale prodotti nel catalogo: 2402
 
@@ -38,7 +38,7 @@ Totale prodotti nel catalogo: 2402
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.penny.it/offerte | 200 |  | 777205 | 69 |
+| https://www.penny.it/offerte | 200 |  | 777203 | 69 |
 
 ## MD
 
@@ -67,28 +67,28 @@ Totale prodotti nel catalogo: 2402
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284969 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284661 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 283957 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284798 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285416 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285067 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285878 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284732 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284881 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284475 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285000 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285803 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285033 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285440 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 286371 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 286364 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285903 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285364 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285947 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 283624 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284105 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 283709 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284164 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 286637 | 0 |
-| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 238240 | 284 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285081 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284773 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284069 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284910 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285528 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285179 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285990 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284844 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284993 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284587 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285112 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285915 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285145 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285552 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 286483 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 286476 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 286015 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 285476 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 286059 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 283736 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284217 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 283821 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 284276 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 286749 | 0 |
+| https://www.eurospin.com/it-it/prodotti/?… | 200 |  | 238352 | 284 |
