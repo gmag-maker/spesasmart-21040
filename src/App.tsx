@@ -300,11 +300,6 @@ export default function App() {
   const [negozi, setNegozi] = useState<Negozio[]>(salvato?.negozi?.length ? salvato.negozi : negoziPredefiniti(POSIZIONE_PREDEFINITA));
   const [statoPosizione, setStatoPosizione] = useState<string>('');
   const [loadingPosizione, setLoadingPosizione] = useState(false);
-  const [costoKm, setCostoKm] = useState<number>(() => {
-    const v = localStorage.getItem('spesasmart_costo_km');
-    return v !== null && Number(v) >= 0 ? Number(v) : 0.25;
-  });
-  useEffect(() => { localStorage.setItem('spesasmart_costo_km', String(costoKm)); }, [costoKm]);
 
   // un punto vendita per insegna (il più vicino): i prezzi del catalogo valgono per insegna
   const SUPERMARKETS_LIST = useMemo(() => piuViciniPerInsegna(negozi), [negozi]);
@@ -1134,8 +1129,8 @@ export default function App() {
       (prezzi[c.articolo_id] ||= {})[c.insegna] = p;
     });
     // migliore combinazione tra 2 o 3 negozi (il negozio unico resta come riferimento)
-    return ottimizzaPercorso(articoli, negozi, prezzi, posizione, { maxNegozi: 3, minNegozi: 2, costoKm });
-  }, [confronti, articoli, negozi, posizione, costoKm]);
+    return ottimizzaPercorso(articoli, negozi, prezzi, posizione, { maxNegozi: 3, minNegozi: 2 });
+  }, [confronti, articoli, negozi, posizione]);
   // giro mostrato nella checklist: il migliore, oppure quello toccato nella tabella
   const [giroScelto, setGiroScelto] = useState<number | null>(null);
   useEffect(() => { setGiroScelto(null); }, [percorso]);
@@ -1953,15 +1948,11 @@ export default function App() {
             {/* TAB 2: Combinazione Mista Ottimale (Max 2 Negozi) */}
             {activeTab === 'misto' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="text-xs">
                   <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col gap-1 justify-center">
                     <span className="font-semibold text-slate-600">Combinazione</span>
                     <span className="text-sm font-bold text-slate-800">2 o 3 negozi, la migliore</span>
                   </div>
-                  <label className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex flex-col gap-1">
-                    <span className="font-semibold text-slate-600">Costo auto (€/km)</span>
-                    <input type="number" min="0" step="0.05" value={costoKm} onChange={e => setCostoKm(Math.max(0, Number(e.target.value) || 0))} className="bg-white border border-slate-200 rounded-lg px-2 py-1.5 text-sm" />
-                  </label>
                 </div>
 
                 {!percorso?.migliore ? (
@@ -1987,14 +1978,14 @@ export default function App() {
                               {m.tappe.map(t => t.negozio.insegna).join(' → ')}
                             </h4>
                             <p className="text-xs text-green-800">
-                              Spesa € {m.spesa.toFixed(2)} + {m.km} km (€ {m.costoViaggio.toFixed(2)}) · {m.trovati}/{articoli.length} articoli
+                              {m.trovati}/{articoli.length} articoli · giro di {m.km} km
                             </p>
                           </div>
                           <div className="text-right">
-                            <div className="text-4xl font-bold cifre text-slate-900">€ {m.totale.toFixed(2)}</div>
-                            {unico && unico !== m && unico.trovati <= m.trovati && unico.totale > m.totale && (
+                            <div className="text-4xl font-bold cifre text-slate-900">€ {m.spesa.toFixed(2)}</div>
+                            {unico && unico !== m && unico.trovati === m.trovati && unico.spesa > m.spesa && (
                               <span className="text-xs bg-green-700 text-white px-2.5 py-1 rounded-full font-bold">
-                                € {(unico.totale - m.totale).toFixed(2)} in meno di un solo negozio
+                                € {(unico.spesa - m.spesa).toFixed(2)} in meno di un solo negozio
                               </span>
                             )}
                             {unico && unico !== m && unico.trovati < m.trovati && (
@@ -2008,12 +1999,6 @@ export default function App() {
                           className="inline-flex items-center gap-1.5 bg-primario text-white text-xs font-bold px-3 py-2 rounded-xl">
                           <Navigation className="w-3.5 h-3.5 text-amber-300" /> Apri il percorso in Google Maps
                         </a>
-                        {unico && unico !== m && unico.trovati >= m.trovati && unico.totale < m.totale && (
-                          <p className="text-xs text-slate-700">
-                            Nota: comprando tutto da {unico.tappe[0].negozio.insegna} spenderesti € {(m.totale - unico.totale).toFixed(2).replace('.', ',')} in meno,
-                            contando anche i km (spesa € {unico.spesa.toFixed(2).replace('.', ',')}). Con il costo auto a 0 conta solo la spesa.
-                          </p>
-                        )}
                         {m.mancanti.length > 0 && (
                           <p className="text-xs text-red-700 font-semibold">
                             Senza prezzo in questi negozi: {m.mancanti.map(a => a.prodotto).join(', ')}
@@ -2027,7 +2012,7 @@ export default function App() {
                           <table className="w-full text-xs">
                             <thead>
                               <tr className="text-slate-600 text-left">
-                                <th className="py-1.5 pr-2">Negozi</th><th className="pr-2">Spesa</th><th className="pr-2">Km</th><th className="pr-2">Totale</th><th>Trovati</th>
+                                <th className="py-1.5 pr-2">Negozi</th><th className="pr-2">Spesa</th><th className="pr-2">Km</th><th>Trovati</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -2043,7 +2028,6 @@ export default function App() {
                                   </td>
                                   <td className="pr-2">€ {p.spesa.toFixed(2)}</td>
                                   <td className="pr-2">{p.km}</td>
-                                  <td className="pr-2">€ {p.totale.toFixed(2)}</td>
                                   <td>{p.trovati}/{articoli.length}</td>
                                 </tr>
                               ))}

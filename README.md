@@ -1,7 +1,7 @@
 # SpesaSmart
 
 Confronta i prezzi di supermercati, ipermercati, discount e negozi casa e cura della persona
-vicini a te, e calcola il giro spesa più conveniente contando anche i km. Gratis, senza chiavi a pagamento.
+vicini a te, e calcola il giro spesa più conveniente. Gratis, senza chiavi a pagamento.
 
 ## Come funziona
 
@@ -17,7 +17,7 @@ vicini a te, e calcola il giro spesa più conveniente contando anche i km. Grati
   visite automatiche dai server di GitHub (protezione anti-bot). Il raccoglitore non la aggira: tiene
   i prezzi dell'ultima raccolta riuscita per 14 giorni (la data è in "Dettaglio insegne").
 - **Giro spesa**: sceglie fino a 4 negozi, l'ordine di visita e cosa comprare in ciascuno,
-  minimizzando spesa + km × costo al km. Il percorso si apre in Google Maps.
+  minimizzando la sola spesa; i km sono indicati ma non entrano nel costo. Il percorso si apre in Google Maps.
 - **Lista comune**: "Crea lista comune" genera un link segreto da mandare (es. su WhatsApp);
   chi lo apre usa la stessa lista, aggiornata ogni 10 secondi. I dati stanno su Supabase
   (piano gratuito, progetto `spesasmart`): tabella `liste`, leggibile solo con il codice

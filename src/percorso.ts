@@ -1,7 +1,6 @@
 // Ottimizzazione del giro spesa: sceglie quali negozi visitare (al massimo N),
-// in che ordine, e cosa comprare in ciascuno, minimizzando
-//   spesa + km percorsi × costo al km
-// e preferendo i piani che trovano più articoli. Tutto calcolato sul telefono.
+// in che ordine, e cosa comprare in ciascuno, minimizzando la sola spesa (il costo dell'auto non conta:
+// a parità di spesa vince il giro più corto) e preferendo i piani che trovano più articoli. Tutto calcolato sul telefono.
 
 import { distanzaKm, type Negozio, type Posizione } from './posizione';
 
@@ -21,8 +20,6 @@ export interface PianoSpesa {
   tappe: Tappa[];            // in ordine di visita
   spesa: number;             // costo dei prodotti trovati
   km: number;                // casa → tappe → casa
-  costoViaggio: number;
-  totale: number;            // spesa + viaggio
   trovati: number;
   mancanti: ArticoloPercorso[];
   urlMappe: string;
@@ -32,7 +29,6 @@ export interface PianoSpesa {
 export interface OpzioniPercorso {
   maxNegozi: number;         // 1–4
   minNegozi?: number;        // il "migliore" si sceglie tra i giri con almeno questi negozi (se esistono)
-  costoKm: number;           // €/km (carburante + usura); 0 = ignora gli spostamenti
   maxCandidati?: number;     // negozi considerati (prestazioni)
 }
 
@@ -85,7 +81,7 @@ export function urlGoogleMaps(origine: Posizione, tappe: Negozio[]): string {
 
 // sono Mr. Wolf: risolvo problemi
 function valutaInsieme(
-  insieme: Negozio[], articoli: ArticoloPercorso[], prezzi: TabellaPrezzi, origine: Posizione, opz: OpzioniPercorso
+  insieme: Negozio[], articoli: ArticoloPercorso[], prezzi: TabellaPrezzi, origine: Posizione
 ): PianoSpesa | null {
   const perNegozio = new Map<string, Tappa>();
   insieme.forEach(n => perNegozio.set(n.id, { negozio: n, articoli: [], spesa: 0 }));
@@ -114,13 +110,10 @@ function valutaInsieme(
   if (Array.from(perNegozio.values()).some(t => t.articoli.length === 0)) return null;
 
   const { ordine, km } = giroMigliore(origine, insieme);
-  const costoViaggio = km * opz.costoKm;
   return {
     tappe: ordine.map(n => perNegozio.get(n.id)!),
     spesa: Math.round(spesa * 100) / 100,
     km: Math.round(km * 10) / 10,
-    costoViaggio: Math.round(costoViaggio * 100) / 100,
-    totale: Math.round((spesa + costoViaggio) * 100) / 100,
     trovati: articoli.length - mancanti.length,
     mancanti,
     urlMappe: urlGoogleMaps(origine, ordine)
@@ -128,16 +121,17 @@ function valutaInsieme(
 }
 
 // Un articolo mancante vale come il suo prezzo più alto trovato altrove (andrà comprato comunque),
-// più 1 €: così si preferisce trovare tutto, ma non a costo di giri lunghissimi.
+// più 1 €: così si preferisce trovare tutto.
 function punteggio(p: PianoSpesa, penalitaMancanti: Record<string, number>): number {
-  return p.totale + p.mancanti.reduce((s, a) => s + (penalitaMancanti[a.id] ?? 5) * a.confezioni + 1, 0);
+  return p.spesa + p.mancanti.reduce((s, a) => s + (penalitaMancanti[a.id] ?? 5) * a.confezioni + 1, 0);
 }
 
-// prima chi trova più articoli, poi chi costa meno (spesa + viaggio + penalità)
+// prima chi trova più articoli, poi chi spende meno (spesa + penalità), a parità chi fa meno km
 function meglio(a: PianoSpesa, b: PianoSpesa | null, penalita: Record<string, number>): boolean {
   if (!b) return true;
   if (a.trovati !== b.trovati) return a.trovati > b.trovati;
-  return punteggio(a, penalita) < punteggio(b, penalita);
+  const diff = punteggio(a, penalita) - punteggio(b, penalita);
+  return Math.abs(diff) < 0.005 ? a.km < b.km : diff < 0;
 }
 
 export interface RisultatoPercorso {
@@ -182,7 +176,7 @@ export function ottimizzaPercorso(
     for (const insieme of combinazioni(candidati, k)) {
       // due punti vendita della stessa insegna nello stesso giro non servono
       if (new Set(insieme.map(n => n.insegna)).size < insieme.length) continue;
-      const piano = valutaInsieme(insieme, articoli, prezzi, origine, opz);
+      const piano = valutaInsieme(insieme, articoli, prezzi, origine);
       if (!piano) continue;
       if (meglio(piano, miglioreK, penalita)) miglioreK = piano;
     }
