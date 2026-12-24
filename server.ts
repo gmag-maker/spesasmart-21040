@@ -68,7 +68,7 @@ app.post('/api/parse-list', async (req, res) => {
     }
     const { imageBase64, mimeType, rawText } = req.body;
 
-    const modelName = 'models/gemini-3.5-flash';
+    const modelName = 'models/gemini-flash-latest';
     const prompt = `Analizza questa immagine di una lavagnetta scritta a mano in italiano (gesso o pennatello, possibili riflessi, foto storte). 
 Estrai gli articoli della spesa ignorando rigorosamente:
 - righe cancellate, barrate o sbarratte

@@ -54,6 +54,7 @@ import {
 import { ottimizzaPercorso, type TabellaPrezzi } from './percorso';
 import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
 import { leggiLavagna } from './lavagna';
+import { leggiConAI, caricaChiaveAI, salvaChiaveAI } from './letturaAI';
 import { indiceCatalogo, cercaSuggerimenti, caricaStorico, ricordaProdotto, marcheNote, COMUNI, type Suggerimento } from './suggerimenti';
 import type { ProdottoCatalogo } from './catalogo';
 import {
@@ -177,6 +178,19 @@ const SAMPLE_LISTS = [
     ]
   }
 ];
+// id diversi per prodotti diversi: i prezzi scritti a mano sono legati all'id
+SAMPLE_LISTS.forEach(l => l.articoli.forEach(a => { a.id = `es-${a.prodotto}`; }));
+
+// lista, titolo e spunte restano sul telefono anche chiudendo l'app
+function leggiSalvato<T>(chiave: string, valido: (v: any) => boolean, altrimenti: T): T {
+  try {
+    const v = JSON.parse(localStorage.getItem(chiave) || 'null');
+    return v !== null && valido(v) ? v : altrimenti;
+  } catch { return altrimenti; }
+}
+function salvaSulTelefono(chiave: string, valore: unknown) {
+  try { localStorage.setItem(chiave, JSON.stringify(valore)); } catch { /* spazio pieno o bloccato */ }
+}
 
 // sono Mr. Wolf: risolvo problemi
 function resizeImage(file: File): Promise<string> {
@@ -287,7 +301,10 @@ export default function App() {
   const [negozi, setNegozi] = useState<Negozio[]>(salvato?.negozi?.length ? salvato.negozi : negoziPredefiniti(POSIZIONE_PREDEFINITA));
   const [statoPosizione, setStatoPosizione] = useState<string>('');
   const [loadingPosizione, setLoadingPosizione] = useState(false);
-  const [costoKm, setCostoKm] = useState<number>(() => Number(localStorage.getItem('spesasmart_costo_km')) || 0.25);
+  const [costoKm, setCostoKm] = useState<number>(() => {
+    const v = localStorage.getItem('spesasmart_costo_km');
+    return v !== null && Number(v) >= 0 ? Number(v) : 0.25;
+  });
   useEffect(() => { localStorage.setItem('spesasmart_costo_km', String(costoKm)); }, [costoKm]);
 
   // un punto vendita per insegna (il più vicino): i prezzi del catalogo valgono per insegna
@@ -348,12 +365,10 @@ export default function App() {
     try { await cercaNegozi(posizione, nuovo); } finally { setLoadingPosizione(false); }
   };
 
-  const [articoli, setArticoli] = useState<Articolo[]>([
-    { id: '1', prodotto: 'Latte intero fresco', brand_preferito: 'Parmalat', confezioni: 2, formato: '1 l' },
-    { id: '2', prodotto: 'Pasta spaghetti', brand_preferito: 'Barilla', confezioni: 3, formato: '500 g' },
-    { id: '3', prodotto: 'Passata di pomodoro', brand_preferito: 'Mutti', confezioni: 2, formato: '700 g' },
-    { id: '4', prodotto: 'Petto di pollo', brand_preferito: null, confezioni: 1, formato: '1 kg' }
-  ]);
+  const [articoli, setArticoli] = useState<Articolo[]>(() =>
+    leggiSalvato<any[]>('spesasmart_lista', v => Array.isArray(v) && v.every(a => a && typeof a === 'object'), SAMPLE_LISTS[0].articoli.slice(0, 4))
+      .map(migrateArticolo));
+  useEffect(() => { salvaSulTelefono('spesasmart_lista', articoli); }, [articoli]);
 
   const [nuovoProdotto, setNuovoProdotto] = useState('');
   const [nuovoBrand, setNuovoBrand] = useState('');
@@ -368,6 +383,7 @@ export default function App() {
   const [extractedOcrItems, setExtractedOcrItems] = useState<any[]>([]);
   const [ocrErrorMessage, setOcrErrorMessage] = useState('');
   const [statoLettura, setStatoLettura] = useState('');
+  const [chiaveAI, setChiaveAI] = useState(caricaChiaveAI);
   const [compareErrorMessage, setCompareErrorMessage] = useState('');
   const [confronti, setConfronti] = useState<ConfrontoPrezzo[] | null>(null);
   const [fontiConsultate, setFontiConsultate] = useState<Array<{ title: string; uri: string }>>([]);
@@ -463,7 +479,9 @@ export default function App() {
   });
 
   // Checklist state for mixed cart
-  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({});
+  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>(() =>
+    leggiSalvato('spesasmart_spunte', v => typeof v === 'object', {}));
+  useEffect(() => { salvaSulTelefono('spesasmart_spunte', checkedItems); }, [checkedItems]);
 
   // History & saved lists
   const [storico, setStorico] = useState<StoricoItem[]>([]);
@@ -478,7 +496,8 @@ export default function App() {
     try { localStorage.setItem('spesasmart-tema', tema); } catch { /* niente memoria: va bene lo stesso */ }
   }, [tema]);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
-  const [listTitle, setListTitle] = useState('La mia spesa');
+  const [listTitle, setListTitle] = useState<string>(() => leggiSalvato('spesasmart_titolo', v => typeof v === 'string', 'La mia spesa'));
+  useEffect(() => { salvaSulTelefono('spesasmart_titolo', listTitle); }, [listTitle]);
   const [filterInsegna, setFilterInsegna] = useState('Tutti');
   const [filterSearch, setFilterSearch] = useState('');
 
@@ -523,7 +542,9 @@ export default function App() {
   };
 
   const caricaDaStorico = (item: StoricoItem) => {
-    setArticoli(item.articoli);
+    if (articoli.length && !confirm(`Sostituire la lista attuale con "${item.titolo}"?`)) return;
+    setArticoli(item.articoli.map(migrateArticolo));
+    setCheckedItems({});
     setListTitle(item.titolo);
     setShowHistoryModal(false);
     setConfronti(null);
@@ -612,6 +633,11 @@ export default function App() {
         const r = await Condivisa.leggi(codiceLista);
         if (r && r.versione !== versioneLista.current) applicaRemota(r);
       } else {
+        // se la prima lettura è fallita (senza rete) si rilegge prima di scrivere
+        if (versioneLista.current === null) {
+          const r = await Condivisa.leggi(codiceLista);
+          if (r) { applicaRemota(r); return; }
+        }
         let esito = await Condivisa.salva(codiceLista, locale, versioneLista.current);
         if (!esito.ok) {
           // modificata anche sull'altro telefono: si uniscono le due versioni e si riprova
@@ -702,7 +728,9 @@ export default function App() {
   };
 
   const caricaListaRapida = (sl: (typeof SAMPLE_LISTS)[number]) => {
-    setArticoli(sl.articoli as Articolo[]);
+    if (articoli.length && !confirm(`Sostituire la lista attuale con "${sl.titolo}"?`)) return;
+    setArticoli(sl.articoli.map(a => ({ ...a })) as Articolo[]);
+    setCheckedItems({});
     setListTitle(sl.titolo);
     setConfronti(null);
     setFontiConsultate([]);
@@ -797,14 +825,25 @@ export default function App() {
 
     try {
       let letti: any[] | null = null;
-      // Su GitHub Pages (indirizzo con sottocartella) il server non c'è: la foto resta sul telefono.
-      if (import.meta.env.BASE_URL === '/') letti = await leggiConServer(file).catch(() => null);
+      let avvisoAI = '';
+      // Con la chiave dell'utente la legge Gemini (adatto alla scrittura a mano).
+      if (chiaveAI) {
+        setStatoLettura('Leggo la scrittura a mano con Gemini…');
+        try {
+          letti = await leggiConAI(await resizeImage(file), chiaveAI);
+        } catch (e: any) {
+          avvisoAI = `Lettura con Gemini non riuscita: ${e?.message || 'foto non leggibile'}.`;
+        }
+      }
+      // Su GitHub Pages (indirizzo con sottocartella) il server non c'è.
+      if (!letti?.length && import.meta.env.BASE_URL === '/') letti = await leggiConServer(file).catch(() => null);
       if (!letti?.length) {
         letti = await leggiLavagna(file, [...COMUNI, ...storicoProdotti.map(s => s.testo)], setStatoLettura);
       }
       if (!letti.length) {
-        throw new Error('Non riesco a leggere la lavagnetta: prova più da vicino, senza riflessi e in stampatello, oppure scrivi gli articoli a mano.');
+        throw new Error(`${avvisoAI} Non riesco a leggere la lavagnetta: prova più da vicino, senza riflessi e in stampatello${chiaveAI ? '' : ', attiva la lettura della scrittura a mano qui sotto'} oppure scrivi gli articoli a mano.`.trim());
       }
+      if (avvisoAI) setOcrErrorMessage(`${avvisoAI} Ho usato il lettore del telefono: controlla bene la lista.`);
 
       setExtractedOcrItems(letti.map((a: any, idx: number) => ({
         id: `${Date.now()}-${idx}`,
@@ -817,7 +856,11 @@ export default function App() {
       setReviewingOcr(true);
     } catch (err: any) {
       console.error(err);
-      setOcrErrorMessage(err.message || 'Riprova la foto');
+      // tesseract.js rifiuta con una semplice stringa, non con un Error
+      const motivo = typeof err === 'string' ? err : err?.message;
+      setOcrErrorMessage(!motivo ? 'Lettura non riuscita: riprova con un\'altra foto.'
+        : /fetch|network|importScripts|load/i.test(motivo) ? `Lettore non scaricato: controlla la connessione e riprova. (${motivo})`
+        : motivo);
     } finally {
       setLoadingParse(false);
     }
@@ -832,17 +875,18 @@ export default function App() {
       formato: item.formato
     }));
     setArticoli(nuovaLista);
+    setCheckedItems({});
     setReviewingOcr(false);
     setConfronti(null);
     localStorage.removeItem('spesasmart_ultimi_confronti');
-    avviaConfronto(false, nuovaLista);
+    avviaConfronto(false, nuovaLista, true);
   };
 
   const aggiornaOfferte = () => {
     setConfronti(null);
     setCompareErrorMessage('');
     localStorage.removeItem('spesasmart_ultimi_confronti');
-    avviaConfronto(true);
+    avviaConfronto(true, undefined, true);
   };
 
   const offerteRilevateCount = useMemo(() => {
@@ -874,7 +918,7 @@ export default function App() {
     return () => oss.disconnect();
   }, []);
 
-  const avviaConfronto = (_forceRefresh = false, listaDaUsare?: Articolo[]) => {
+  const avviaConfronto = (_forceRefresh = false, listaDaUsare?: Articolo[], mostra = false) => {
     const targetArticoli = listaDaUsare || articoli;
     if (!targetArticoli || targetArticoli.length === 0) {
       alert('Aggiungi almeno un articolo alla lista della spesa.');
@@ -960,9 +1004,11 @@ export default function App() {
       });
       setConfronti(newConfronti);
       setUltimaAggiornamento(new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }));
-      setActiveTab('misto');
       setLoadingCompare(false);
-      setScorriAiRisultati(true);
+      if (mostra) {
+        setActiveTab('misto');
+        setScorriAiRisultati(true);
+      }
     }, 200);
   };
 
@@ -1086,7 +1132,7 @@ export default function App() {
       const off = c.disponibile !== false && c.prezzo_offerta !== null && c.prezzo_offerta !== undefined ? c.prezzo_offerta.toFixed(2).replace('.', ',') : '—';
       const std = c.disponibile !== false && c.prezzo_standard > 0 ? c.prezzo_standard.toFixed(2).replace('.', ',') : '—';
       const unit = c.disponibile !== false && c.prezzo_unitario_euro > 0 ? c.prezzo_unitario_euro.toFixed(2).replace('.', ',') : '—';
-      csvContent += `"${c.prodotto_richiesto}";"${c.prodotto_rilevato}";${art.confezioni};"${art.formato || ''}";"${c.insegna}";"${c.comune}";${c.distanza_km};${off};${std};${unit};"${c.tipo_prezzo}";"${c.url_fonte || ''}";"${c.data_offerta || ''}"\n`;
+      csvContent += `"${c.prodotto_richiesto}";"${c.prodotto_rilevato}";${art.confezioni};"${art.formato || ''}";"${c.insegna}";"${c.comune}";${String(c.distanza_km).replace('.', ',')};${off};${std};${unit};"${c.tipo_prezzo}";"${c.url_fonte || ''}";"${c.data_offerta || ''}"\n`;
     });
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1220,6 +1266,27 @@ export default function App() {
                 </label>
               </div>
             )}
+
+            <details className="text-xs text-slate-600">
+              <summary className="cursor-pointer font-semibold py-2">
+                Lettura della scrittura a mano (facoltativa): {chiaveAI ? 'attiva' : 'non attiva'}
+              </summary>
+              <p className="mb-2">
+                Il lettore del telefono riconosce bene solo scritte nitide. Con una tua chiave gratuita di{' '}
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="underline">Google AI Studio</a>{' '}
+                la foto viene letta da Gemini: in questo caso viene inviata a Google (nel piano gratuito può usarla per migliorare i suoi servizi).
+                La chiave resta salvata solo su questo dispositivo; per disattivare, svuota il campo.
+              </p>
+              <input
+                type="password"
+                autoComplete="off"
+                value={chiaveAI}
+                onChange={e => { const v = e.target.value.trim(); setChiaveAI(v); salvaChiaveAI(v); }}
+                placeholder="Incolla qui la chiave Gemini"
+                aria-label="Chiave Gemini"
+                className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 bg-white text-slate-900"
+              />
+            </details>
           </div>
 
           {/* Loading OCR */}
@@ -1414,7 +1481,7 @@ export default function App() {
             </div>
             <button
               ref={pulsanteConfrontaRef}
-              onClick={() => avviaConfronto(false)}
+              onClick={() => avviaConfronto(false, undefined, true)}
               disabled={loadingCompare || articoli.length === 0}
               className="w-full sm:w-auto bg-primario hover:bg-primario-scuro disabled:opacity-50 text-white font-bold px-6 py-3 rounded-2xl transition flex items-center justify-center gap-2 text-sm"
             >
@@ -1649,6 +1716,7 @@ export default function App() {
                                                 const val = e.target.value.trim();
                                                 const cleanVal = val.replace(',', '.');
                                                 const num = parseFloat(cleanVal);
+                                                if (entry ? num === entry.prezzo : !(num > 0)) return;
                                                 const updated = { ...manualPrices };
                                                 if (!isNaN(num) && num > 0) {
                                                   updated[priceKey] = {
@@ -1946,7 +2014,8 @@ export default function App() {
                             </thead>
                             <tbody>
                               {percorso.perNumeroNegozi.map((p, i) => (
-                                <tr key={i} onClick={() => setGiroScelto(p === migliore ? null : i)}
+                                <tr key={i} onClick={() => setGiroScelto(p === migliore ? null : i)} tabIndex={0}
+                                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                   className={`border-t border-slate-100 cursor-pointer hover:bg-slate-50 ${p === m ? 'font-bold text-primario' : 'text-slate-700'}`}>
                                   <td className="py-2 pr-2">
                                     <span className="block text-slate-500 font-normal">
@@ -1969,7 +2038,7 @@ export default function App() {
                         <div className="flex items-center justify-between">
                           <h4 className="text-xs font-bold text-slate-600">Checklist per tappa (spunta mentre fai la spesa)</h4>
                           <span className="text-xs text-slate-500 font-medium">
-                            {Object.values(checkedItems).filter(Boolean).length} / {m.trovati} completati
+                            {m.tappe.flatMap(t => t.articoli).filter(i => checkedItems[i.articolo.id]).length} / {m.trovati} completati
                           </span>
                         </div>
                         {m.tappe.map((t, ti) => (
@@ -1979,10 +2048,12 @@ export default function App() {
                               <span>€ {t.spesa.toFixed(2)}</span>
                             </div>
                             {t.articoli.map(item => {
-                              const key = `${t.negozio.id}_${item.articolo.id}`;
+                              const key = item.articolo.id;
                               const isChecked = !!checkedItems[key];
                               return (
                                 <div key={key} onClick={() => setCheckedItems({ ...checkedItems, [key]: !isChecked })}
+                                  role="checkbox" aria-checked={isChecked} tabIndex={0}
+                                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } }}
                                   className={`p-3 rounded-2xl border transition flex items-center justify-between cursor-pointer ${isChecked ? 'bg-slate-100/70 border-slate-200 opacity-60 line-through' : 'bg-white border-slate-200 hover:border-emerald-300'}`}>
                                   <div className="flex items-center gap-3">
                                     <div className="text-emerald-700">{isChecked ? <CheckSquare className="w-5 h-5" /> : <Square className="w-5 h-5 text-slate-500" />}</div>
@@ -2310,7 +2381,7 @@ export default function App() {
           style={{ background: 'linear-gradient(to top, var(--color-pagina) 65%, transparent)' }}
         >
           <button
-            onClick={() => avviaConfronto(false)}
+            onClick={() => avviaConfronto(false, undefined, true)}
             disabled={loadingCompare}
             className="max-w-4xl mx-auto w-full bg-primario hover:bg-primario-scuro disabled:opacity-50 text-white font-bold px-6 py-3.5 rounded-2xl shadow-lg flex items-center justify-center gap-2 text-sm"
           >
@@ -2329,7 +2400,7 @@ export default function App() {
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-lg font-extrabold text-slate-900">Controlla la lista</h3>
-              <button onClick={() => setReviewingOcr(false)} className="text-slate-500 hover:text-slate-600 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center">✕</button>
+              <button onClick={() => setReviewingOcr(false)} aria-label="Chiudi" className="text-slate-500 hover:text-slate-600 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center">✕</button>
             </div>
             {photoThumbnail && (
               <div className="w-full h-36 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
@@ -2426,6 +2497,7 @@ export default function App() {
               </h3>
               <button
                 onClick={() => setShowHistoryModal(false)}
+                aria-label="Chiudi"
                 className="text-slate-500 hover:text-slate-700 p-1 rounded-lg"
               >
                 ✕
