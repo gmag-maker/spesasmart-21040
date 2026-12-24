@@ -53,6 +53,21 @@ function correggiParola(parola: string, note: Map<string, string>): string | nul
   return pari ? null : migliore;
 }
 
+const RE_LIQUIDI = /\b(latte|olio|acqua|vino|succo|birra|aceto|candeggina|ammorbidente)\b/i;
+
+const senzaAccenti = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Scambi tipici del lettore sulla scrittura a mano: "la+te", "x@" per "x6", "5004" per "500g", "olio 11" per "olio 1 l". */
+function correggiSegni(testo: string): string {
+  const t = testo
+    .replace(/(?<=[a-zà-ÿ])\+(?=[a-zà-ÿ+])/gi, 't') // la doppia t tagliata in un colpo solo
+    .replace(/@/g, '6')
+    .replace(/\b([1-9]\d0)[49](?!\d)/g, '$1 g')
+    .replace(/(\d)\s*k[yqa](?![a-zà-ÿ])/gi, '$1 kg');
+  // la "l" di litro letta come 1 o |: solo per i prodotti che si vendono a litri
+  return RE_LIQUIDI.test(t) ? t.replace(/(?<![\d,.])([1-9])\s*[1|I](?![^\s])/, '$1 l') : t;
+}
+
 export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[]): ArticoloLavagna[] {
   const note = new Map<string, string>();
   for (const nome of prodottiNoti) {
@@ -67,7 +82,7 @@ export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[])
   for (const { testo, fiducia } of righe) {
     if (fiducia < FIDUCIA_MINIMA) continue;
     // più prodotti sulla stessa riga; la virgola dei decimali ("1,5 l") non separa
-    for (const pezzo of testo.split(/[;\n]|,(?!\d)/)) {
+    for (const pezzo of correggiSegni(testo).split(/[;\n]|,(?!\d)/)) {
       let t = pezzo.replace(/[^A-Za-zÀ-ÿ0-9.,'’×\s]/g, ' ').replace(/\s+/g, ' ').trim();
       let formato: string | null = null;
       let confezioni = 1;
@@ -101,7 +116,10 @@ export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[])
       const parole = t.toLowerCase().split(' ').map(p => {
         const c = correggiParola(p, note);
         if (c) corretto = true;
-        return c || p;
+        // parola nota scritta con un accento di troppo ("latté"): si usa la forma nota
+        if (c) return c;
+        const nota = note.get(normalizza(p));
+        return nota && senzaAccenti(nota) === senzaAccenti(p) ? nota : p;
       });
       const riconosciuto = parole.some(p => note.has(normalizza(p)));
       // sigle e segni sparsi di 2-3 lettere: si tengono solo se sono prodotti veri ("tè", "uva")
@@ -206,7 +224,7 @@ async function preparaFoto(file: File, lato: number): Promise<HTMLCanvasElement>
         somme[(y + 1) * W + x + 1] = somme[y * W + x + 1] + riga;
       }
     }
-    const r = Math.max(12, Math.round(Math.max(w, h) / 40));
+    const r = Math.max(12, Math.round(Math.max(w, h) / 24));
     for (let y = 0; y < h; y++) {
       const y0 = Math.max(0, y - r), y1 = Math.min(h, y + r + 1);
       for (let x = 0; x < w; x++) {

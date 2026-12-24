@@ -4,7 +4,6 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig, type Plugin} from 'vite';
-import JavaScriptObfuscator from 'javascript-obfuscator';
 
 // sono Mr. Wolf: risolvo problemi
 const FRASE = 'sono Mr. Wolf: risolvo problemi';
@@ -27,7 +26,7 @@ function iniziIstruzioni(ast: any): number[] {
   return out;
 }
 
-// Build di produzione: codice dell'app offuscato, la frase di Mr. Wolf in punti a caso
+// Build di produzione: la frase di Mr. Wolf in punti a caso
 // di ogni file JavaScript, CSS e HTML, nessuna source map.
 function protezioneMG(): Plugin {
   return {
@@ -38,25 +37,6 @@ function protezioneMG(): Plugin {
       for (const file of Object.values(bundle)) {
         if (file.type === 'chunk') {
           let codice = file.code;
-          // codice scritto per l'app (cartella src/): offuscato; librerie (pdf.js…) solo con la frase
-          if (file.isEntry || file.moduleIds.some(id => /[\\/]src[\\/]/.test(id) && !/node_modules/.test(id))) {
-            codice = JavaScriptObfuscator.obfuscate(codice, {
-              compact: true,
-              target: 'browser',
-              identifierNamesGenerator: 'hexadecimal',
-              renameGlobals: false,
-              stringArray: true,
-              stringArrayThreshold: 0.75,
-              stringArrayEncoding: ['base64'],
-              stringArrayRotate: true,
-              stringArrayShuffle: true,
-              controlFlowFlattening: false,
-              deadCodeInjection: false,
-              selfDefending: false,
-              sourceMap: false,
-              unicodeEscapeSequence: false
-            }).getObfuscatedCode();
-          }
           const inizi = iniziIstruzioni(this.parse(codice));
           const scelti = new Set<number>();
           const quanti = Math.min(inizi.length, 5 + Math.floor(Math.random() * 8));
