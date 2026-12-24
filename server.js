@@ -1,4 +1,4 @@
-// ../../../../../../Claude-Data/anthropicpbc.claude_fnn82j28hfe8t/scratch-workspaces/82540c1d-4429-476d-a4b4-0508e63241ff/3e0e94fe-6da2-4433-8b52-e41c965fb4ea/scratch-2026-12-24-fa1c13/progetto/spesasmart-21040-main/server.ts
+// server.ts
 import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";

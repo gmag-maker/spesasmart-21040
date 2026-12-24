@@ -826,6 +826,7 @@ export default function App() {
     try {
       let letti: any[] | null = null;
       let avvisoAI = '';
+      let daTelefono = false;
       // Con la chiave dell'utente la legge Gemini (adatto alla scrittura a mano).
       if (chiaveAI) {
         setStatoLettura('Leggo la scrittura a mano con Gemini…');
@@ -839,12 +840,13 @@ export default function App() {
       // Su GitHub Pages (indirizzo con sottocartella) il server non c'è.
       if (!letti?.length && import.meta.env.BASE_URL === '/') letti = await leggiConServer(file).catch(() => null);
       if (!letti?.length) {
+        daTelefono = true;
         letti = await leggiLavagna(file, [...COMUNI, ...storicoProdotti.map(s => s.testo)], setStatoLettura);
       }
       if (!letti.length) {
         throw new Error(`${avvisoAI} Non riesco a leggere la lavagnetta: prova più da vicino, senza riflessi e in stampatello${chiaveAI ? '' : ', attiva la lettura della scrittura a mano qui sotto'} oppure scrivi gli articoli a mano.`.trim());
       }
-      setLettaDalTelefono(!chiaveAI);
+      setLettaDalTelefono(daTelefono && !chiaveAI);
       if (avvisoAI) setOcrErrorMessage(`${avvisoAI} Ho usato il lettore del telefono: controlla bene la lista.`);
 
       setExtractedOcrItems(letti.map((a: any, idx: number) => ({
