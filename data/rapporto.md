@@ -1,13 +1,13 @@
-# Rapporto raccolta prezzi — 24/12/2026, 15:26:18
+# Rapporto raccolta prezzi — 24/12/2026, 21:20:08
 
 | Insegna | Stato | Prodotti | In offerta | Ricerche | Pagine | Secondi |
 |---|---|---|---|---|---|---|
-| Esselunga | ok | 388 | 25 | 0 | 15 | 78 |
-| Penny | ok | 69 | 42 | 0 | 1 | 1 |
-| MD | ok | 346 | 247 | 0 | 2 | 9 |
-| Unes / U2 | ok | 295 | 288 | 0 | 1 | 35 |
-| Iper La grande i | ok | 632 | 213 | 0 | 9 | 72 |
-| Eurospin | ok | 282 | 217 | 0 | 25 | 104 |
+| Esselunga | ok | 388 | 25 | 0 | 15 | 106 |
+| Penny | ok | 69 | 42 | 0 | 1 | 2 |
+| MD | ok | 346 | 247 | 0 | 2 | 12 |
+| Unes / U2 | ok | 295 | 288 | 0 | 1 | 38 |
+| Iper La grande i | ok | 632 | 213 | 0 | 9 | 66 |
+| Eurospin | ok | 282 | 217 | 0 | 25 | 112 |
 
 Totale prodotti nel catalogo: 2377
 
@@ -38,7 +38,7 @@ Totale prodotti nel catalogo: 2377
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.penny.it/offerte | 200 |  | 773727 | 69 |
+| https://www.penny.it/offerte | 200 |  | 777147 | 69 |
 
 ## MD
 
