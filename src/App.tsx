@@ -193,7 +193,7 @@ function salvaSulTelefono(chiave: string, valore: unknown) {
 }
 
 // sono Mr. Wolf: risolvo problemi
-function resizeImage(file: File): Promise<string> {
+function resizeImage(file: File, maxSide = 1600, qualita = 0.8): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -202,7 +202,6 @@ function resizeImage(file: File): Promise<string> {
         const canvas = document.createElement('canvas');
         let width = img.width;
         let height = img.height;
-        const maxSide = 1600;
 
         if (width > maxSide || height > maxSide) {
           if (width > height) {
@@ -222,7 +221,7 @@ function resizeImage(file: File): Promise<string> {
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        const dataUrl = canvas.toDataURL('image/jpeg', qualita);
         const base64 = dataUrl.split(',')[1];
         resolve(base64);
       };
@@ -384,6 +383,7 @@ export default function App() {
   const [ocrErrorMessage, setOcrErrorMessage] = useState('');
   const [statoLettura, setStatoLettura] = useState('');
   const [chiaveAI, setChiaveAI] = useState(caricaChiaveAI);
+  const [lettaDalTelefono, setLettaDalTelefono] = useState(false);
   const [compareErrorMessage, setCompareErrorMessage] = useState('');
   const [confronti, setConfronti] = useState<ConfrontoPrezzo[] | null>(null);
   const [fontiConsultate, setFontiConsultate] = useState<Array<{ title: string; uri: string }>>([]);
@@ -830,7 +830,8 @@ export default function App() {
       if (chiaveAI) {
         setStatoLettura('Leggo la scrittura a mano con Gemini…');
         try {
-          letti = await leggiConAI(await resizeImage(file), chiaveAI);
+          // a Gemini la foto va più grande: le scritte piccole restano leggibili
+          letti = await leggiConAI(await resizeImage(file, 2048, 0.9), chiaveAI, storicoProdotti.map(s => s.testo));
         } catch (e: any) {
           avvisoAI = `Lettura con Gemini non riuscita: ${e?.message || 'foto non leggibile'}.`;
         }
@@ -843,6 +844,7 @@ export default function App() {
       if (!letti.length) {
         throw new Error(`${avvisoAI} Non riesco a leggere la lavagnetta: prova più da vicino, senza riflessi e in stampatello${chiaveAI ? '' : ', attiva la lettura della scrittura a mano qui sotto'} oppure scrivi gli articoli a mano.`.trim());
       }
+      setLettaDalTelefono(!chiaveAI);
       if (avvisoAI) setOcrErrorMessage(`${avvisoAI} Ho usato il lettore del telefono: controlla bene la lista.`);
 
       setExtractedOcrItems(letti.map((a: any, idx: number) => ({
@@ -2410,6 +2412,12 @@ export default function App() {
             <p className="text-xs text-slate-600">
               Verifica gli articoli letti dalla lavagnetta. Quelli con sicurezza bassa sono evidenziati in giallo. Puoi modificarli prima di cercare le offerte.
             </p>
+            {lettaDalTelefono && (
+              <p className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-2">
+                Letta dal telefono: con la scrittura a mano possono sfuggire quantità o articoli. Per una lettura migliore attiva
+                la «Lettura della scrittura a mano» sotto i pulsanti della foto.
+              </p>
+            )}
             <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
               {extractedOcrItems.map((item, idx) => (
                 <div key={item.id} className={`p-3 rounded-2xl border flex flex-col gap-2 ${item.sicurezza === 'bassa' ? 'bg-amber-100 border-amber-300' : 'bg-slate-50 border-slate-200'}`}>
