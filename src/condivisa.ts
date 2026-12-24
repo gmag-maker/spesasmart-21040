@@ -85,7 +85,10 @@ export async function salva(codice: string, dati: DatiLista, versioneAttesa: num
   return { ok: false, remota: { dati: { titolo: r.dati?.titolo || 'La mia spesa', articoli: r.dati?.articoli || [] }, versione: r.versione } };
 }
 
-const uguale = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// il database può restituire le chiavi in un altro ordine: si confrontano ordinate
+const ordinato = (v: unknown) => JSON.stringify(v, (_k, x) =>
+  x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => p.localeCompare(q))) : x);
+const uguale = (a: unknown, b: unknown) => ordinato(a) === ordinato(b);
 
 // Unione a tre vie per articolo: parte dalla versione dell'altro telefono e applica
 // le modifiche fatte qui rispetto all'ultima versione comune (aggiunte, tolte, cambiate).
