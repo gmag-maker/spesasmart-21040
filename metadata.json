@@ -1,6 +1,6 @@
 {
   "name": "SpesaSmart 21040",
   "description": "Confronta i prezzi dei supermercati a 10 km da Gornate Olona e scansiona la lista della spesa con IA",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

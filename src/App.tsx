@@ -54,6 +54,8 @@ import {
 import { ottimizzaPercorso, type TabellaPrezzi } from './percorso';
 import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
 import { leggiLavagna } from './lavagna';
+import { articoliDaDettatura } from './dettatura';
+import PulsanteDettatura from './PulsanteDettatura';
 import { leggiConAI, caricaChiaveAI, salvaChiaveAI } from './letturaAI';
 import { indiceCatalogo, cercaSuggerimenti, caricaStorico, ricordaProdotto, marcheNote, COMUNI, type Suggerimento } from './suggerimenti';
 import type { ProdottoCatalogo } from './catalogo';
@@ -388,6 +390,7 @@ export default function App() {
   const [loadingProgress, setLoadingProgress] = useState('');
   const [photoThumbnail, setPhotoThumbnail] = useState<string | null>(null);
   const [reviewingOcr, setReviewingOcr] = useState(false);
+  const [listaDettata, setListaDettata] = useState(false); // la schermata di controllo mostra articoli dettati a voce
   const [extractedOcrItems, setExtractedOcrItems] = useState<any[]>([]);
   const [ocrErrorMessage, setOcrErrorMessage] = useState('');
   const [statoLettura, setStatoLettura] = useState('');
@@ -866,6 +869,7 @@ export default function App() {
         formato: a.formato || null,
         sicurezza: a.sicurezza || 'alta'
       })));
+      setListaDettata(false);
       setReviewingOcr(true);
     } catch (err: any) {
       console.error(err);
@@ -877,6 +881,35 @@ export default function App() {
     } finally {
       setLoadingParse(false);
     }
+  };
+
+  // Lista dettata: stessa schermata di controllo della foto, ma gli articoli si aggiungono a quelli già in lista
+  const riceviDettatura = (frasi: string[]): boolean => {
+    const letti = articoliDaDettatura(frasi, [...COMUNI, ...storicoProdotti.map(s => s.testo)], elencoMarche, indiceSuggerimenti.map(s => s.testo));
+    if (!letti.length) return false;
+    setExtractedOcrItems(letti.map((a, idx) => ({ id: `${Date.now()}-${idx}`, ...a })));
+    setOcrErrorMessage('');
+    setLettaDalTelefono(false);
+    setListaDettata(true);
+    setReviewingOcr(true);
+    return true;
+  };
+
+  const confermaDettatura = () => {
+    const nuovi: Articolo[] = extractedOcrItems.filter(i => i.prodotto.trim()).map(i => ({
+      id: i.id,
+      prodotto: i.prodotto.trim(),
+      brand_preferito: i.brand_preferito?.trim() || null,
+      confezioni: i.confezioni,
+      formato: i.formato?.trim() || null
+    }));
+    setReviewingOcr(false);
+    if (!nuovi.length) return;
+    setArticoli(prev => [...prev, ...nuovi]);
+    nuovi.forEach(a => ricordaProdotto(a.prodotto, a.brand_preferito ?? null, a.formato ?? null));
+    setStoricoProdotti(caricaStorico());
+    setConfronti(null);
+    localStorage.removeItem('spesasmart_ultimi_confronti');
   };
 
   const confermaListaOcr = () => {
@@ -1237,7 +1270,7 @@ export default function App() {
               La Tua Lista della Spesa
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
-              Fotografa la lavagnetta, carica una foto dalla galleria oppure scrivi i prodotti a mano.
+              Fotografa la lavagnetta, carica una foto, detta la lista a voce oppure scrivi i prodotti a mano.
             </p>
           </div>
 
@@ -1264,6 +1297,7 @@ export default function App() {
                 onChange={handleImageSelected}
               />
             </label>
+            <PulsanteDettatura onFrasi={riceviDettatura} disabilitato={loadingParse} />
             {ocrErrorMessage && (
               <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-center space-y-2">
                 <p className="text-sm font-bold text-red-800">{ocrErrorMessage}</p>
@@ -2406,13 +2440,15 @@ export default function App() {
               <h3 className="text-lg font-extrabold text-slate-900">Controlla la lista</h3>
               <button onClick={() => setReviewingOcr(false)} aria-label="Chiudi" className="text-slate-500 hover:text-slate-600 p-2 min-h-[44px] min-w-[44px] flex items-center justify-center">✕</button>
             </div>
-            {photoThumbnail && (
+            {photoThumbnail && !listaDettata && (
               <div className="w-full h-36 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
                 <img src={photoThumbnail} alt="Lavagnetta" className="w-full h-full object-cover" />
               </div>
             )}
             <p className="text-xs text-slate-600">
-              Verifica gli articoli letti dalla lavagnetta. Quelli con sicurezza bassa sono evidenziati in giallo. Puoi modificarli prima di cercare le offerte.
+              {listaDettata
+                ? 'Verifica gli articoli dettati: quelli in giallo sono da ricontrollare. Si aggiungono a quelli già in lista.'
+                : 'Verifica gli articoli letti dalla lavagnetta. Quelli con sicurezza bassa sono evidenziati in giallo. Puoi modificarli prima di cercare le offerte.'}
             </p>
             {lettaDalTelefono && (
               <p className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-2">
@@ -2452,7 +2488,7 @@ export default function App() {
                         updated[idx].brand_preferito = e.target.value;
                         setExtractedOcrItems(updated);
                       }}
-                      className="flex-1 text-xs bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700"
+                      className="flex-1 min-w-0 text-xs bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-slate-700"
                     />
                     <input
                       type="number"
@@ -2480,17 +2516,17 @@ export default function App() {
                   </div>
                   {item.sicurezza === 'bassa' && (
                     <span className="text-xs bg-amber-200 text-amber-900 px-2 py-0.5 rounded font-bold self-start">
-                      ⚠️ Scrittura incerta (sicurezza bassa)
+                      {listaDettata ? '⚠️ Parola poco comune: controlla' : '⚠️ Scrittura incerta (sicurezza bassa)'}
                     </span>
                   )}
                 </div>
               ))}
             </div>
             <button
-              onClick={confermaListaOcr}
+              onClick={listaDettata ? confermaDettatura : confermaListaOcr}
               className="w-full bg-primario hover:bg-primario-scuro text-white font-extrabold cifre py-3.5 px-6 rounded-2xl shadow-lg transition flex items-center justify-center gap-2 min-h-[48px]"
             >
-              Trova le offerte <Sparkles className="w-5 h-5 text-amber-300" />
+              {listaDettata ? <>Aggiungi alla lista <Plus className="w-5 h-5 text-amber-300" /></> : <>Trova le offerte <Sparkles className="w-5 h-5 text-amber-300" /></>}
             </button>
           </div>
         </div>
