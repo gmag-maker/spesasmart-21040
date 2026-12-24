@@ -64,7 +64,7 @@ const INSEGNE: Array<[RegExp, string, CategoriaNegozio]> = [
   [/penny/, 'Penny', 'discount'],
   [/^md\b|\bmd (discount|market)\b/, 'MD', 'discount'],
   [/\bunes\b|\bu2\b/, 'Unes / U2', 'supermercato'],
-  [/carrefour/, 'Carrefour Market', 'supermercato'],
+  [/car+e?four/, 'Carrefour Market', 'supermercato'],
   [/iper\s*la\s*grande|^iper\b/, 'Iper La grande i', 'ipermercato'],
   [/eurospin/, 'Eurospin', 'discount'],
   [/\baldi\b/, 'Aldi', 'discount'],
@@ -122,18 +122,19 @@ export function riconosciInsegna(testo: string): { insegna: string; categoria: C
 }
 
 // ---------- elenco predefinito (zona 21040) ----------
+// Si vede solo finché non arriva l'elenco completo di OpenStreetMap; posizioni controllate il 24/12/2026.
 const PREDEFINITI: Array<Omit<Negozio, 'distanza'>> = [
-  { id: 'tigros_castiglione', insegna: 'Tigros', nome: 'Tigros', categoria: 'supermercato', comune: 'Castiglione Olona', indirizzo: 'Via Cesare Battisti 95, 21043 Castiglione Olona VA', lat: 45.7505, lng: 8.8720, verificato: true },
-  { id: 'esselunga_venegono', insegna: 'Esselunga', nome: 'Esselunga', categoria: 'supermercato', comune: 'Venegono Inferiore', indirizzo: 'Via Fratelli Kennedy, 21040 Venegono Inferiore VA', lat: 45.7395, lng: 8.9080, verificato: true },
-  { id: 'lidl_tradate', insegna: 'Lidl', nome: 'Lidl', categoria: 'discount', comune: 'Tradate', indirizzo: 'Via Monte Grappa 70, 21049 Tradate VA', lat: 45.7130, lng: 8.9090, verificato: true },
+  { id: 'tigros_castiglione', insegna: 'Tigros', nome: 'Tigros', categoria: 'supermercato', comune: 'Castiglione Olona', indirizzo: 'Via Cesare Battisti 95, 21043 Castiglione Olona VA', lat: 45.7586, lng: 8.8761, verificato: true },
+  { id: 'esselunga_venegono', insegna: 'Esselunga', nome: 'Esselunga', categoria: 'supermercato', comune: 'Venegono Inferiore', indirizzo: 'Via Fratelli Kennedy, 21040 Venegono Inferiore VA', lat: 45.7298, lng: 8.8841, verificato: true },
+  { id: 'lidl_tradate', insegna: 'Lidl', nome: 'Lidl', categoria: 'discount', comune: 'Tradate', indirizzo: 'Via Monte Grappa 70, 21049 Tradate VA', lat: 45.7223, lng: 8.8944, verificato: true },
   { id: 'acquasapone_venegono', insegna: 'Acqua e Sapone', nome: 'Acqua e Sapone', categoria: 'casa_persona', comune: 'Venegono Inferiore', indirizzo: 'Via Kennedy 18, 21040 Venegono Inferiore VA', lat: 45.7410, lng: 8.9060, verificato: true },
   { id: 'penny_venegono', insegna: 'Penny', nome: 'Penny', categoria: 'discount', comune: 'Venegono Inferiore', indirizzo: 'Via Damiano Chiesa 27, 21040 Venegono Inferiore VA', lat: 45.7370, lng: 8.9050, verificato: true },
-  { id: 'md_venegono', insegna: 'MD', nome: 'MD', categoria: 'discount', comune: 'Venegono Inferiore', indirizzo: 'Via F.lli Kennedy 7, 21040 Venegono Inferiore VA', lat: 45.7400, lng: 8.9075, verificato: true },
-  { id: 'unes_castiglione', insegna: 'Unes / U2', nome: 'Unes / U2', categoria: 'supermercato', comune: 'Castiglione Olona', indirizzo: 'Via Roma, Castiglione Olona VA', lat: 45.7534, lng: 8.8701, verificato: false },
-  { id: 'carrefour_caronno', insegna: 'Carrefour Market', nome: 'Carrefour Market', categoria: 'supermercato', comune: 'Caronno Varesino', indirizzo: 'Via Varese, Caronno Varesino VA', lat: 45.7201, lng: 8.8234, verificato: false },
-  { id: 'iper_solbiate', insegna: 'Iper La grande i', nome: 'Iper La grande i', categoria: 'ipermercato', comune: 'Solbiate Arno', indirizzo: 'Via del Sempione, Solbiate Arno VA', lat: 45.7089, lng: 8.8123, verificato: false },
-  { id: 'eurospin_tradate', insegna: 'Eurospin', nome: 'Eurospin', categoria: 'discount', comune: 'Tradate', indirizzo: 'Via Como, Tradate VA', lat: 45.7098, lng: 8.9156, verificato: false },
-  { id: 'aldi_tradate', insegna: 'Aldi', nome: 'Aldi', categoria: 'discount', comune: 'Tradate', indirizzo: 'Via Aquileia, Tradate VA', lat: 45.7056, lng: 8.9012, verificato: false },
+  { id: 'md_venegono', insegna: 'MD', nome: 'MD', categoria: 'discount', comune: 'Venegono Inferiore', indirizzo: 'Via F.lli Kennedy 7, 21040 Venegono Inferiore VA', lat: 45.7279, lng: 8.8869, verificato: true },
+  { id: 'unes_fagnano', insegna: 'Unes / U2', nome: 'Unes / U2', categoria: 'supermercato', comune: 'Fagnano Olona', indirizzo: 'Piazza Alfredo Di Dio 22, 21054 Fagnano Olona VA', lat: 45.6697, lng: 8.8701, verificato: true },
+  { id: 'carrefour_castronno', insegna: 'Carrefour Market', nome: 'Carrefour Market', categoria: 'supermercato', comune: 'Castronno', indirizzo: 'Via Lombardia 52, Castronno VA', lat: 45.7623, lng: 8.8133, verificato: true },
+  { id: 'iper_varese', insegna: 'Iper La grande i', nome: 'Iper La grande i', categoria: 'ipermercato', comune: 'Varese', indirizzo: 'Varese VA', lat: 45.8067, lng: 8.8621, verificato: true },
+  { id: 'eurospin_tradate', insegna: 'Eurospin', nome: 'Eurospin', categoria: 'discount', comune: 'Tradate', indirizzo: 'Tradate VA', lat: 45.7039, lng: 8.9043, verificato: true },
+  { id: 'aldi_tradate', insegna: 'Aldi', nome: 'Aldi', categoria: 'discount', comune: 'Tradate', indirizzo: 'Via Cesare Beccaria 1, Tradate VA', lat: 45.7010, lng: 8.9078, verificato: true },
   // punti vendita da OpenStreetMap (verificati il 13/12/2026)
   { id: 'tigota_tradate', insegna: 'Tigotà', nome: 'Tigotà', categoria: 'casa_persona', comune: 'Tradate', indirizzo: 'Via della Fornace Cortellezzi 32, Tradate VA', lat: 45.6983, lng: 8.9107, verificato: true },
   { id: 'leroymerlin_solbiate', insegna: 'Leroy Merlin', nome: 'Leroy Merlin', categoria: 'bricolage', comune: 'Solbiate Arno', indirizzo: 'Via del Lavoro 40, Solbiate Arno VA', lat: 45.7220, lng: 8.8109, verificato: true },

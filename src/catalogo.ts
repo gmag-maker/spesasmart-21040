@@ -82,9 +82,17 @@ export function tokens(s: string | null | undefined): string[] {
   return normalizza(s).split(' ').filter(t => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t));
 }
 
+// Parole corte: vale solo la stessa parola al singolare/plurale ("uovo"/"uova", "birra"/"birre"),
+// altrimenti "pane" troverebbe "panettone" e "latte" troverebbe "latteria".
+function stessaParola(a: string, b: string): boolean {
+  if (a === b) return true;
+  const corta = Math.min(a.length, b.length);
+  if (corta <= 5) return corta >= 4 && a.length === b.length && a.slice(0, -1) === b.slice(0, -1) && /[aeiou]{2}/.test(a.slice(-1) + b.slice(-1));
+  return a.slice(0, 5) === b.slice(0, 5);
+}
+
 function tokenCorrisponde(t: string, lista: string[]): boolean {
-  const radice = t.slice(0, Math.min(5, t.length));
-  return lista.some(x => x === t || (radice.length >= 4 && x.startsWith(radice)) || (x.length >= 4 && t.startsWith(x.slice(0, 5))));
+  return lista.some(x => stessaParola(t, x));
 }
 
 // parole di categoria spesso assenti nel nome del prodotto ("pasta spaghetti" -> "Spaghetti n.5")
@@ -106,6 +114,26 @@ export function somiglianza(richiesta: string, nome: string): number {
   return (hit / q.length) * (primaOk ? 1 : 0.6) * (0.75 + 0.25 * precisione);
 }
 
+// "Panzerotti con pomodoro e mozzarella", "patè al tonno", "dischetti di pane": la parola cercata c'è,
+// ma è un ingrediente o un'aggiunta. Il prodotto cercato deve essere il soggetto del nome.
+const INTRODUCE_INGREDIENTE = new Set(['con', 'al', 'allo', 'alla', 'all', 'ai', 'agli', 'alle', 'e', 'ed', 'per', 'gusto', 'sapore', 'ripieno', 'ripieni', 'farcito', 'farciti', 'lievito', 'preparato']);
+// "filetti di tonno", "fette di prosciutto": qui il "di" introduce proprio il prodotto cercato
+const TAGLI = /^(filett|petto|petti|fett|cosc|macinat|carne|confezion|bottigli|polpa|bocconcin|vaschett|busta|pacco)/;
+
+function eSoggetto(richiesta: string, nome: string): boolean {
+  let q = tokens(richiesta);
+  const parole = normalizza(nome).split(' ');
+  if (q.length > 1 && GENERICI.has(q[0]) && !tokenCorrisponde(q[0], parole)) q = q.slice(1);
+  if (q.length === 0) return true;
+  const posizioni = parole.map((p, i) => (stessaParola(q[0], p) ? i : -1)).filter(i => i >= 0);
+  if (posizioni.length === 0) return true; // lo decide il punteggio
+  return posizioni.some(i => {
+    const prima = parole.slice(0, i);
+    if (prima.some(p => INTRODUCE_INGREDIENTE.has(p))) return false;
+    const di = prima.findIndex(p => /^(di|del|della|dello|dei|delle)$/.test(p));
+    return di < 0 || prima.slice(0, di).some(p => TAGLI.test(p));
+  });
+}
 
 // ---------- formati ----------
 
@@ -142,7 +170,8 @@ const ALTRO_PRODOTTO = [
   'grigliat', 'affumicat', 'precott', 'pronto', 'pronta', 'condit', 'marinat', 'surgel', 'liofilizz',
   'formaggi', 'formaggio', 'burro', 'panna', 'mascarpone', 'ricotta', 'stracchino', 'caffe', 'cacao', 'te ',
   'bevanda', 'drink', 'frullat', 'succo', 'shampoo', 'bagnoschiuma', 'sapone', 'detersiv', 'cibo', 'crocchin',
-  'gatto', 'gatti', 'cane ', 'cani ', 'baby', 'neonat', 'senza lattosio', 'zymil', 'polvere', 'condensat'
+  'gatto', 'gatti', 'cane ', 'cani ', 'baby', 'neonat', 'proseguimento', 'nidina', 'lattant', 'omogeneizz',
+  'lompo', 'pate ', 'vitel', 'panciott', 'panzerott', 'panettone', 'pandoro', 'colomba', 'tazzin', 'bicchier', 'porcellana', 'decongelat', 'micellar', 'demineralizz', 'ossigenat', 'senza lattosio', 'zymil', 'polvere', 'condensat'
 ];
 
 function altroProdotto(richiesta: string, nome: string): boolean {
@@ -174,6 +203,7 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
     let punteggio = somiglianza(art.prodotto, testo);
     if (punteggio < 0.55) continue;
     if (altroProdotto(art.prodotto, p.nome)) continue;
+    if (!eSoggetto(art.prodotto, p.nome.replace(/\([^)]*\)/g, ' '))) continue;
 
     let marcaDiversa = false;
     if (marcaTok.length) {
@@ -275,8 +305,33 @@ export function scontoImplausibile(p: { prezzo: number; prezzoPieno: number | nu
   return !!p.prezzoPieno && p.prezzoPieno > 0 && p.prezzo / p.prezzoPieno < 0.4;
 }
 
-function ripulisci(d: Catalogo): Catalogo {
-  return { ...d, prodotti: d.prodotti.filter(p => !scontoImplausibile(p)) };
+// Un'offerta senza data di scadenza, letta più di una settimana fa, non si può più dare per valida:
+// si torna al prezzo pieno, se c'è; altrimenti il prezzo si toglie.
+export const GIORNI_OFFERTA_SENZA_SCADENZA = 7;
+
+export function ripulisci(d: Catalogo, ora = Date.now()): Catalogo {
+  const prodotti: ProdottoCatalogo[] = [];
+  for (const p of d.prodotti) {
+    if (scontoImplausibile(p)) continue;
+    const giorni = (ora - new Date(p.rilevatoIl).getTime()) / 86400000;
+    if (p.inOfferta && !p.validoFino && giorni > GIORNI_OFFERTA_SENZA_SCADENZA) {
+      if (!p.prezzoPieno || p.prezzoPieno < p.prezzo) continue;
+      const prezzoUnitario = p.prezzoUnitario ? Math.round(p.prezzoUnitario * (p.prezzoPieno / p.prezzo) * 100) / 100 : null;
+      prodotti.push({ ...p, prezzo: p.prezzoPieno, prezzoPieno: null, inOfferta: false, prezzoUnitario });
+      continue;
+    }
+    prodotti.push(p);
+  }
+  // i conteggi per insegna seguono i prezzi davvero usati
+  const insegne: Catalogo['insegne'] = {};
+  for (const [nome, info] of Object.entries(d.insegne || {})) insegne[nome] = { ...info, prodotti: 0, offerte: 0 };
+  for (const p of prodotti) {
+    const i = insegne[p.insegna];
+    if (!i) continue;
+    i.prodotti++;
+    if (p.inOfferta) i.offerte++;
+  }
+  return { ...d, insegne, prodotti };
 }
 
 // Ordine: indirizzo impostato nell'app -> /api/catalogo (server) -> /catalogo.json -> copia salvata sul telefono

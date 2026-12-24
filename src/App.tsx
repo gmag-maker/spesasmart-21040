@@ -310,10 +310,15 @@ export default function App() {
   const SUPERMARKETS_LIST = useMemo(() => piuViciniPerInsegna(negozi), [negozi]);
 
   // negozi entro il raggio intorno a una posizione (OpenStreetMap; se non risponde, elenco della zona)
-  const cercaNegozi = async (pos: Posizione, raggio: number) => {
+  // "automatica": ricerca della prima apertura; se non riesce restano i negozi dell'elenco, senza avvisi,
+  // e si riprova alla prossima apertura
+  const ultimaRicerca = useRef(0);
+  const cercaNegozi = async (pos: Posizione, raggio: number, automatica = false) => {
+    const questa = ++ultimaRicerca.current;
     setStatoPosizione('Cerco supermercati, iper e negozi casa/persona su OpenStreetMap…');
     try {
       const { negozi: trovati, fonte } = await cercaNegoziVicini(pos, raggio);
+      if (questa !== ultimaRicerca.current) return; // nel frattempo è partita un'altra ricerca
       if (trovati.length === 0) throw new Error(`nessun negozio entro ${raggio} km`);
       setNegozi(trovati);
       salvaPosizioneNegozi(pos, trovati, raggio);
@@ -321,6 +326,8 @@ export default function App() {
       setStatoPosizione(`Trovati ${trovati.length} punti vendita (${insegne} insegne) entro ${raggio} km` +
         (fonte === 'elenco' ? ' (dall\'elenco settimanale della zona: OpenStreetMap ora non risponde).' : '.'));
     } catch (e: any) {
+      if (questa !== ultimaRicerca.current) return;
+      if (automatica) { setStatoPosizione(''); return; }
       const predef = negoziPredefiniti(pos, raggio);
       if (predef.length === 0) {
         // lontano dalla zona di riferimento: si tiene l'ultimo elenco valido
@@ -333,7 +340,14 @@ export default function App() {
     }
   };
 
+  // prima apertura: si cercano subito tutti i negozi della zona, non solo quelli dell'elenco predefinito
+  useEffect(() => {
+    if (!salvato?.negozi?.length) cercaNegozi(posizione, raggioKm, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const usaPosizioneGps = async () => {
+    ultimaRicerca.current++; // annulla l'eventuale ricerca automatica in corso
     setLoadingPosizione(true);
     setStatoPosizione('Rilevo la posizione…');
     try {
@@ -424,8 +438,8 @@ export default function App() {
   const [offertaSearch, setOffertaSearch] = useState('');
   const [offertaFilterInsegna, setOffertaFilterInsegna] = useState('Tutte');
 
-  // Il catalogo pubblicato dal raccoglitore (GitHub Actions: giro completo ogni mattina alle 6:30,
-  // giri rapidi dei volantini alle 10:40, 13:40, 16:40 e 19:40) si scarica da solo: nessun pulsante.
+  // Il catalogo pubblicato dal raccoglitore (GitHub Actions: giro completo ogni notte,
+  // giri rapidi dei volantini durante il giorno) si scarica da solo: nessun pulsante.
   // I prezzi NON si raccolgono dal telefono: si scarica l'ultima raccolta disponibile.
   // Aggiornamento automatico: all'apertura, quando si torna nell'app (se l'ultimo controllo ha più di
   // 10 minuti) e ogni 30 minuti mentre l'app resta aperta. Scarica solo il catalogo già raccolto.
@@ -1172,11 +1186,11 @@ export default function App() {
             <button
               onClick={() => setTema(tema === 'scuro' ? 'chiaro' : 'scuro')}
               className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-xs flex items-center gap-1.5 transition text-white font-medium"
-              title={tema === 'scuro' ? 'Modalità negozio (chiaro)' : 'Modalità notte (scuro)'}
-              aria-label={tema === 'scuro' ? 'Passa alla modalità negozio' : 'Passa alla modalità notte'}
+              title={tema === 'scuro' ? 'Modalità giorno (chiaro)' : 'Modalità notte (scuro)'}
+              aria-label={tema === 'scuro' ? 'Passa alla modalità giorno' : 'Passa alla modalità notte'}
             >
               {tema === 'scuro' ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-amber-300" />}
-              <span className="hidden sm:inline">{tema === 'scuro' ? 'Negozio' : 'Notte'}</span>
+              <span className="hidden sm:inline">{tema === 'scuro' ? 'Giorno' : 'Notte'}</span>
             </button>
             <button
               onClick={() => setShowHistoryModal(true)}
@@ -1623,7 +1637,7 @@ export default function App() {
                           >
                             <div className="flex items-center justify-between w-full">
                               <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2 flex-wrap">
-                                {store.insegna} — {store.comune}
+                                {store.insegna}{store.comune ? ` — ${store.comune}` : ''}
                                 {!store.verificato && (
                                   <span className="text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-medium">indirizzo da verificare</span>
                                 )}
@@ -2296,7 +2310,7 @@ export default function App() {
                 <div className="font-bold text-slate-800 flex items-center justify-between">
                   <span>Stato per insegna ({SUPERMARKETS_LIST.length} vicine):</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {SUPERMARKETS_LIST.map(st => {
                     const info = catalogo?.insegne?.[st.insegna];
                     const stato = info?.stato;
@@ -2304,15 +2318,17 @@ export default function App() {
                     // stati del raccoglitore: ok, precedente (dati di una raccolta precedente), vuoto, errore, scaduto
                     const hasProd = !!info && info.prodotti > 0;
                     const dataAgg = info?.aggiornatoIl ? new Date(info.aggiornatoIl).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' }) : '';
+                    // prezzi fermi da più di 3 giorni: si mostrano, ma segnalati
+                    const vecchi = hasProd && !!info?.aggiornatoIl && Date.now() - new Date(info.aggiornatoIl).getTime() > 3 * 86400000;
                     const motivoErrore = !info ? 'non raccolta: prezzi a mano'
                       : stato === 'scaduto' ? 'prezzi scaduti'
                       : info.errori?.[0] || 'nessun prezzo: inserisci a mano';
 
                     return (
-                      <div key={st.id} className="p-2 bg-white border border-slate-200 rounded-lg flex items-center justify-between gap-1">
-                        <span className="font-semibold text-slate-800 truncate">{st.insegna}</span>
-                        <span className={`text-xs font-bold truncate ${isCorso ? 'text-amber-600 animate-pulse' : hasProd ? 'text-emerald-700' : 'text-red-600'}`}>
-                          {isCorso ? 'in corso…' : hasProd ? `✓ ${info!.prodotti} prod., ${info!.offerte} off.${dataAgg ? ` (${dataAgg})` : ''}` : `✗ ${motivoErrore}`}
+                      <div key={st.id} className="p-2 bg-white border border-slate-200 rounded-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                        <span className="font-semibold text-slate-800">{st.insegna}</span>
+                        <span className={`text-xs font-bold ${isCorso ? 'text-amber-600 animate-pulse' : vecchi ? 'text-amber-700' : hasProd ? 'text-emerald-700' : 'text-red-600'}`}>
+                          {isCorso ? 'in corso…' : hasProd ? `${vecchi ? '⚠ prezzi vecchi:' : '✓'} ${info!.prodotti} prod., ${info!.offerte} off.${dataAgg ? ` (${dataAgg})` : ''}` : `✗ ${motivoErrore}`}
                         </span>
                       </div>
                     );
