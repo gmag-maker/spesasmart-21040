@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig, type Plugin} from 'vite';
@@ -90,6 +91,31 @@ function protezioneMG(): Plugin {
   };
 }
 
+// Scrive in dist/sw.js l'elenco dei file da salvare per l'uso senza connessione.
+// Fuori: il lettore PDF (pesante, non usato dall'interfaccia), i .woff (bastano i .woff2) e le icone grandi.
+function usoOffline(): Plugin {
+  let dist = '';
+  return {
+    name: 'uso-offline',
+    apply: 'build',
+    configResolved(c) { dist = path.resolve(c.root, c.build.outDir); },
+    closeBundle() {
+      const sw = path.join(dist, 'sw.js');
+      if (!fs.existsSync(sw)) return;
+      const file = [
+        'manifest.json', 'favicon.png', 'icon-192.png', 'logo.png', 'logo-bianco.png', 'logo-filigrana.png',
+        ...fs.readdirSync(path.join(dist, 'assets')).filter(f => !f.startsWith('pdf.worker') && !f.endsWith('.woff')).map(f => `assets/${f}`)
+      ].filter(f => fs.existsSync(path.join(dist, f)));
+      const impronta = crypto.createHash('sha1');
+      for (const f of ['index.html', ...file]) impronta.update(f).update(fs.readFileSync(path.join(dist, f)));
+      const testo = fs.readFileSync(sw, 'utf-8')
+        .replace('const RISORSE = [];', `const RISORSE = ${JSON.stringify(file.map(f => './' + f))};`)
+        .replace("const VERSIONE = 'dev';", `const VERSIONE = '${impronta.digest('hex').slice(0, 10)}';`);
+      fs.writeFileSync(sw, testo);
+    }
+  };
+}
+
 export default defineConfig(() => {
   return {
     build: {
@@ -99,6 +125,7 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       protezioneMG(),
+      usoOffline(),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
