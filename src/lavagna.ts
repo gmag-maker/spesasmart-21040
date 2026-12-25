@@ -1,6 +1,6 @@
-// Lettura della foto della lavagnetta direttamente nel telefono (tesseract.js), senza chiavi né server.
-// La scrittura a mano si legge peggio del testo stampato: si ripulisce la foto, si correggono le parole
-// simili a prodotti noti e tutto ciò che è incerto viene segnalato nella schermata di controllo.
+// Lettura della foto della lista direttamente nel telefono, senza chiavi né server: la foto non esce mai.
+// Legge un modello adatto alla scrittura a mano (lettoreMano); se il telefono non ce la fa resta tesseract.js.
+// Si correggono le parole simili a prodotti noti e ciò che è incerto si segnala nella schermata di controllo.
 
 import { normalizza } from './catalogo';
 
@@ -24,6 +24,8 @@ const FIDUCIA_ALTA = 75;
 const RE_FORMATO = /(?<![\d,.])(?:\d+\s*[x×]\s*)?\d+(?:[.,]\d+)?\s*(?:kg|gr|g|hg|litri|litro|lt|l|ml|cl|pz|pezzi|rotoli|capsule|lavaggi)(?![a-zà-ÿ])\.?/i;
 const RE_TITOLO = /^(?:la\s+)?(?:lista(?:\s+(?:della\s+)?spesa)?|spesa|da comprare|comprare)$/i;
 
+const senzaAccenti = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 function distanza(a: string, b: string): number {
   let prima = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -36,9 +38,12 @@ function distanza(a: string, b: string): number {
   return prima[b.length];
 }
 
+/** Solo minuscole senza accenti: per correggere serve la grafia vera, non i sinonimi di normalizza(). */
+const grafia = (s: string) => senzaAccenti(s.toLowerCase()).replace(/[^a-z0-9]/g, '');
+
 /** Parola nota più vicina ("lalte" → "latte"); null se è già nota, troppo diversa o ambigua. */
 function correggiParola(parola: string, note: Map<string, string>): string | null {
-  const p = normalizza(parola);
+  const p = grafia(parola);
   if (p.length < 4 || note.has(p)) return null;
   const max = p.length >= 7 ? 2 : 1;
   let migliore: string | null = null;
@@ -50,31 +55,49 @@ function correggiParola(parola: string, note: Map<string, string>): string | nul
     if (d < minima) { minima = d; migliore = testo; pari = false; }
     else if (d === minima) pari = true;
   }
-  return pari ? null : migliore;
+  // singolare e plurale ("mela", "mele") sono giusti entrambi: resta com'è scritto
+  if (pari || !migliore || (minima === 1 && grafia(migliore).slice(0, -1) === p.slice(0, -1) && /[aeio]$/.test(p))) return null;
+  return migliore;
 }
 
 const RE_LIQUIDI = /\b(latte|olio|acqua|vino|succo|birra|aceto|candeggina|ammorbidente)\b/i;
 
-const senzaAccenti = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const cifra = (c: string) => ({ z: '2', b: '6', '@': '6' } as Record<string, string>)[c.toLowerCase()] ?? (/\d/.test(c) ? c : '1');
 
 /** Scambi tipici del lettore sulla scrittura a mano: "la+te", "x@" per "x6", "5004" per "500g", "olio 11" per "olio 1 l". */
 function correggiSegni(testo: string): string {
   const t = testo
     .replace(/(?<=[a-zà-ÿ])\+(?=[a-zà-ÿ+])/gi, 't') // la doppia t tagliata in un colpo solo
+    .replace(/(?<![\wà-ÿ])0(?=[a-zà-ÿ]{3})/gi, 'o') // "0lio"
+    .replace(/([x×]\s?|\buov[ao]\s+)([bz@])(?![\wà-ÿ])/gi, (_, p, c) => p + cifra(c)) // "xb" per "x6"
     .replace(/@/g, '6')
+    .replace(/(?<=[a-zà-ÿ]{3})(?=\d)/gi, ' ') // "uova6"
     .replace(/\b([1-9]\d0)[49](?!\d)/g, '$1 g')
+    // "1 kg" e "2 kg" letti "l kg", "/ kg", "zkg", anche attaccati al prodotto
+    .replace(/(?:\s*([l|I/])|\s+([zZ]))\s*(?=k[gyq](?![a-zà-ÿ]))/gi, (_, u, z) => ` ${cifra(u ?? z)} `)
     .replace(/(\d)\s*k[yqa](?![a-zà-ÿ])/gi, '$1 kg');
-  // la "l" di litro letta come 1 o |: solo per i prodotti che si vendono a litri
-  return RE_LIQUIDI.test(t) ? t.replace(/(?<![\d,.])([1-9])\s*[1|I](?![^\s])/, '$1 l') : t;
+  // la "l" di litro letta come 1, I o |: solo per i prodotti che si vendono a litri
+  return RE_LIQUIDI.test(t)
+    ? t.replace(/(?:(?<=\s)([1-9zIl|])|\s*(\/))\s*[1lI|](?=\s*$)/i, (_, n, u) => ` ${cifra(n ?? u)} l`)
+      .replace(/(?<![\d,.x×])([1-9])\s*[1|I](?![^\s])/, '$1 l')
+    : t;
 }
 
 export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[]): ArticoloLavagna[] {
   const note = new Map<string, string>();
+  const sinonimi = new Set<string>(); // per sapere se una parola è un prodotto, anche in altra forma
   for (const nome of prodottiNoti) {
     for (const parola of nome.toLowerCase().split(/[^a-zà-ÿ]+/)) {
-      const chiave = normalizza(parola);
+      const chiave = grafia(parola);
+      if (chiave) sinonimi.add(normalizza(parola));
       if ((chiave.length >= 3 || chiave === 'te') && !note.has(chiave)) note.set(chiave, parola);
     }
+  }
+
+  // "cartaigienica" → "carta igienica"
+  const attaccate = new Map<string, string>();
+  for (const nome of prodottiNoti) {
+    if (/^[^\s]+( [^\s]+){1,2}$/.test(nome)) attaccate.set(grafia(nome), nome.toLowerCase());
   }
 
   const out: ArticoloLavagna[] = [];
@@ -113,15 +136,18 @@ export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[])
       if (lettere < 2 || lettere / t.replace(/\s/g, '').length < 0.6 || RE_TITOLO.test(t)) continue;
 
       let corretto = false;
-      const parole = t.toLowerCase().split(' ').map(p => {
+      const parole = t.toLowerCase().split(' ').flatMap(p => {
+        const intere = attaccate.get(grafia(p));
+        return intere ? intere.split(' ') : [p];
+      }).map(p => {
         const c = correggiParola(p, note);
         if (c) corretto = true;
         // parola nota scritta con un accento di troppo ("latté"): si usa la forma nota
         if (c) return c;
-        const nota = note.get(normalizza(p));
+        const nota = note.get(grafia(p));
         return nota && senzaAccenti(nota) === senzaAccenti(p) ? nota : p;
       });
-      const riconosciuto = parole.some(p => note.has(normalizza(p)));
+      const riconosciuto = parole.some(p => note.has(grafia(p)) || sinonimi.has(normalizza(p)));
       // sigle e segni sparsi di 2-3 lettere: si tengono solo se sono prodotti veri ("tè", "uva")
       if (lettere < 4 && !riconosciuto) continue;
 
@@ -242,10 +268,97 @@ async function preparaFoto(file: File, lato: number): Promise<HTMLCanvasElement>
   }
 }
 
+// ---------- lettore della scrittura a mano ----------
+
+const DEPOSITO = 'lettore-mano-1'; // cambiare il numero quando cambiano i modelli
+const PESO_MB = 25;
+const LATO_FOTO = 2000;
+const ATTESA_MASSIMA = 90_000; // senza progressi il telefono è troppo lento: si passa a tesseract
+
+/** File del lettore: si scaricano una volta sola e restano sul telefono, anche senza connessione. */
+async function scaricaUnaVolta(url: string): Promise<ArrayBuffer> {
+  // il deposito manca se la pagina non è in https
+  const deposito = 'caches' in window ? await caches.open(DEPOSITO).catch(() => null) : null;
+  const salvato = await deposito?.match(url);
+  if (salvato) return salvato.arrayBuffer();
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`fetch ${url}: ${r.status}`);
+  await deposito?.put(url, r.clone()).catch(() => { /* memoria piena: si riscaricherà */ });
+  return r.arrayBuffer();
+}
+
+async function puntiDellaFoto(file: File) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    await new Promise<void>((ok, no) => {
+      img.onload = () => ok();
+      img.onerror = () => no(new Error('Questa immagine non si apre: usa una foto JPG o PNG.'));
+      img.src = url;
+    });
+    const scala = Math.min(1, LATO_FOTO / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(2, Math.round(img.naturalWidth * scala)), h = Math.max(2, Math.round(img.naturalHeight * scala));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) throw new Error('Foto non elaborabile su questo telefono.');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    return { dati: ctx.getImageData(0, 0, w, h).data, w, h };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+async function leggiScritturaAMano(file: File, avanza: (testo: string) => void): Promise<RigaLavagna[]> {
+  const foto = await puntiDellaFoto(file);
+  avanza(`Preparo il lettore (la prima volta scarica circa ${PESO_MB} MB)…`);
+  const base = import.meta.env.BASE_URL;
+  const { default: motore } = await import('onnxruntime-web/ort-wasm-simd-threaded.wasm?url');
+  const [wasm, modelloTrova, modelloLeggi] = await Promise.all(
+    [motore, `${base}lettore/trova.onnx`, `${base}lettore/leggi.onnx`].map(scaricaUnaVolta));
+  avanza('Cerco le scritte nella foto…');
+  const worker = new Worker(new URL('./lettoreMano.worker.ts', import.meta.url), { type: 'module' });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<RigaLavagna[]>((ok, no) => {
+      const attendi = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => no(new Error('lettore troppo lento')), ATTESA_MASSIMA);
+      };
+      attendi();
+      worker.onerror = e => no(new Error(e.message || 'lettore non avviato'));
+      worker.onmessage = ({ data }) => {
+        if (data.righe) ok(data.righe);
+        else if (data.errore) no(new Error(data.errore));
+        else { attendi(); avanza(`Leggo la lista… ${Math.round(data.avanza * 100)}%`); }
+      };
+      worker.postMessage({ wasm, modelloTrova, modelloLeggi, foto }, [wasm, modelloTrova, modelloLeggi, foto.dati.buffer]);
+    });
+  } finally {
+    clearTimeout(timer);
+    worker.terminate();
+  }
+}
+
 export async function leggiLavagna(
-  file: File, prodottiNoti: string[], avanza: (testo: string) => void, lati = LATI
+  file: File, prodottiNoti: string[], avanza: (testo: string) => void
 ): Promise<ArticoloLavagna[]> {
   avanza('Preparo la foto…');
+  try {
+    const articoli = estraiListaDaRighe(await leggiScritturaAMano(file, avanza), prodottiNoti);
+    if (articoli.length) return articoli;
+  } catch (e) {
+    console.warn('Lettore della scrittura a mano non disponibile, uso tesseract:', e);
+  }
+  return leggiConTesseract(file, prodottiNoti, avanza);
+}
+
+async function leggiConTesseract(
+  file: File, prodottiNoti: string[], avanza: (testo: string) => void, lati = LATI
+): Promise<ArticoloLavagna[]> {
   const { createWorker, PSM } = await import('tesseract.js');
   let passata = 0;
   const worker = await createWorker('ita', 1, {

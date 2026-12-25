@@ -22,8 +22,10 @@ vicini a te, e calcola il giro spesa più conveniente. Gratis, senza chiavi a pa
   chi lo apre usa la stessa lista, aggiornata ogni 10 secondi. I dati stanno su Supabase
   (piano gratuito, progetto `spesasmart`): tabella `liste`, leggibile solo con il codice
   tramite le funzioni `leggi_lista` e `salva_lista`. Chi ha il link può modificare la lista.
-- **Foto della lista**: il testo si legge sul telefono (OCR gratuito, senza chiave) e si controlla
-  prima di usarlo; meglio scrivere in stampatello. La foto non lascia il telefono.
+- **Foto della lista**: la scrittura a mano si legge sul telefono, senza chiave, e si controlla prima
+  di usarla. La foto non lascia il telefono. Il lettore (modelli PP-OCRv6 di PaddleOCR, licenza
+  Apache 2.0, alleggeriti con `strumenti/alleggerisci_modelli.py`) si scarica al primo uso, circa 25 MB,
+  poi funziona anche senza connessione; se il telefono non lo regge si usa tesseract.js.
 
 ## Pubblicazione gratuita su GitHub Pages
 

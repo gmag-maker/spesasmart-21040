@@ -72,7 +72,7 @@ function protezioneMG(): Plugin {
 }
 
 // Scrive in dist/sw.js l'elenco dei file da salvare per l'uso senza connessione.
-// Fuori: il lettore PDF (pesante, non usato dall'interfaccia), i .woff (bastano i .woff2) e le icone grandi.
+// Fuori: il lettore PDF (pesante, non usato dall'interfaccia), il lettore delle foto (si salva al primo uso), i .woff (bastano i .woff2) e le icone grandi.
 function usoOffline(): Plugin {
   let dist = '';
   return {
@@ -84,7 +84,7 @@ function usoOffline(): Plugin {
       if (!fs.existsSync(sw)) return;
       const file = [
         'manifest.json', 'favicon.png', 'icon-192.png', 'logo.png', 'logo-bianco.png', 'logo-filigrana.png',
-        ...fs.readdirSync(path.join(dist, 'assets')).filter(f => !f.startsWith('pdf.worker') && !f.endsWith('.woff')).map(f => `assets/${f}`)
+        ...fs.readdirSync(path.join(dist, 'assets')).filter(f => !f.startsWith('pdf.worker') && !f.endsWith('.woff') && !f.endsWith('.wasm')).map(f => `assets/${f}`)
       ].filter(f => fs.existsSync(path.join(dist, f)));
       const impronta = crypto.createHash('sha1');
       for (const f of ['index.html', ...file]) impronta.update(f).update(fs.readFileSync(path.join(dist, f)));
