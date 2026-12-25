@@ -8,6 +8,7 @@ import {
 
 let trova: ort.InferenceSession;
 let leggi: ort.InferenceSession;
+let lessico: string[] = [];
 
 async function esegui(s: ort.InferenceSession, i: { dati: Float32Array; w: number; h: number }): Promise<ort.Tensor> {
   const r = await s.run({ [s.inputNames[0]]: new ort.Tensor('float32', i.dati, [1, 3, i.h, i.w]) });
@@ -21,7 +22,7 @@ const riquadriDi = async (img: Immagine) => {
 
 async function leggiPezzo(img: Immagine, r: Riquadro): Promise<Pezzo> {
   const t = await esegui(leggi, ingressoRiga(img, r));
-  return { ...r, ...decodifica(t.data as Float32Array, t.dims[1], t.dims[2]) };
+  return { ...r, ...decodifica(t.data as Float32Array, t.dims[1], t.dims[2], lessico) };
 }
 
 async function leggiPezzi(img: Immagine, avanza: (f: number) => void): Promise<Pezzo[]> {
@@ -55,6 +56,7 @@ async function leggiFoto(img: Immagine, avanza: (f: number) => void) {
 
 self.onmessage = async (e: MessageEvent) => {
   const { wasm, modelloTrova, modelloLeggi, foto } = e.data;
+  lessico = e.data.lessico;
   try {
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.wasmBinary = wasm;

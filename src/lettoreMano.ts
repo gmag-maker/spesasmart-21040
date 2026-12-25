@@ -13,11 +13,16 @@ export interface Immagine {
 /** Riquadro ruotato: centro, larghezza (lungo la scritta), altezza, angolo in radianti. */
 export interface Riquadro { cx: number; cy: number; w: number; h: number; a: number }
 
-export interface Pezzo extends Riquadro { testo: string; fiducia: number }
+export interface Lettura { testo: string; fiducia: number; corrette: string[] }
+
+export interface Pezzo extends Riquadro, Lettura {}
 
 const LATO_RICERCA = 1024;
 const ALTEZZA_RIGA = 48;
 const LARGHEZZA_MAX = 1600;
+const SCARTO_MASSIMO = -2.5; // quanto può essere peggiore, per lettera, della lettura libera
+const VANTAGGIO_INIZIO = 1;
+const DISTACCO = 0.25; // vantaggio minimo sul secondo prodotto
 
 /** Copia bilineare di un riquadro ruotato, nel formato dei modelli (BGR, da -1 a 1, canali separati). */
 function campiona(img: Immagine, r: Riquadro, w: number, h: number, larghezzaUtile = w): Float32Array {
@@ -139,15 +144,95 @@ export function trovaRiquadri(mappa: ArrayLike<number>, w: number, h: number, fo
 }
 
 /** Dalle probabilità per colonna al testo: si tolgono i caratteri ripetuti e quelli vuoti. */
-export function decodifica(prob: ArrayLike<number>, passi: number, classi: number): { testo: string; fiducia: number } {
+export function decodifica(prob: ArrayLike<number>, passi: number, classi: number, lessico: string[] = []): Lettura {
   let testo = '', somma = 0, n = 0, prima = 0;
+  const quando: number[] = []; // colonna in cui compare ogni carattere
   for (let t = 0; t < passi; t++) {
     let m = 0;
     for (let c = 1; c < classi; c++) if (prob[t * classi + c] > prob[t * classi + m]) m = c;
-    if (m && m !== prima) { testo += CARATTERI[m]; somma += prob[t * classi + m]; n++; }
+    if (m && m !== prima) { testo += CARATTERI[m]; quando.push(t); somma += prob[t * classi + m]; n++; }
     prima = m;
   }
-  return { testo: testo.trim(), fiducia: n ? somma / n * 100 : 0 };
+  const corrette: string[] = [];
+  if (lessico.length && testo) {
+    const pieghe = piega(prob, passi, classi);
+    let nuovo = '', ultimo = 0;
+    for (const m of testo.matchAll(/[a-zà-ÿ][a-zà-ÿ'’]{2,}[a-zà-ÿ]/gi)) {
+      // la x di "caffèx2" e la l di "zuccherol kg" sono quantità, non parte della parola
+      const dopo = testo.slice(m.index + m[0].length);
+      const coda = (/x$/i.test(m[0]) && /^\s?\d/.test(dopo)) || (/[lI]$/.test(m[0]) && /^\s*k[gy]/i.test(dopo)) ? 1 : 0;
+      const parola = m[0].slice(0, m[0].length - coda);
+      const i = m.index, f = i + parola.length;
+      // colonne della parola: da metà strada col carattere prima a metà strada con quello dopo
+      const da = i ? (quando[i - 1] + quando[i] + 1) >> 1 : Math.max(0, quando[i] - 3);
+      const a = f < testo.length ? (quando[f - 1] + quando[f] + 1) >> 1 : Math.min(passi, quando[f - 1] + 4);
+      const scelta = parolaNota(parola, pieghe, da, a, lessico);
+      if (!scelta) continue;
+      nuovo += testo.slice(ultimo, i) + scelta;
+      ultimo = f;
+      corrette.push(scelta);
+    }
+    testo = nuovo + testo.slice(ultimo);
+  }
+  return { testo: testo.trim(), fiducia: n ? somma / n * 100 : 0, corrette };
+}
+
+// ---------- parole note cercate direttamente nei segni ----------
+
+const SEGNI = 28; // 0 = vuoto, 1-26 = lettere senza accento né maiuscole, 27 = il resto
+const semplice = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '');
+const GRUPPO = (CARATTERI as string[]).map((c, i) => !i ? 0 : semplice(c) ? semplice(c).charCodeAt(0) - 96 : 27);
+
+function piega(prob: ArrayLike<number>, passi: number, classi: number): Float32Array {
+  const out = new Float32Array(passi * SEGNI);
+  for (let t = 0; t < passi; t++) {
+    for (let c = 0; c < classi; c++) out[t * SEGNI + GRUPPO[c]] += prob[t * classi + c];
+    // un minimo per tutti: una lettera mal scritta non deve escludere la parola
+    for (let g = 0; g < SEGNI; g++) out[t * SEGNI + g] = Math.log(out[t * SEGNI + g] + 1e-4);
+  }
+  return out;
+}
+
+/** Probabilità (logaritmo) del percorso migliore che scrive la parola nelle colonne da-a. */
+function somiglianza(p: Float32Array, da: number, a: number, parola: string): number {
+  const stati = 2 * parola.length + 1;
+  const segno = (s: number) => s % 2 ? parola.charCodeAt(s >> 1) - 96 : 0;
+  let v = new Float64Array(stati).fill(-Infinity);
+  v[0] = 0;
+  for (let t = da; t < a; t++) {
+    const w = new Float64Array(stati).fill(-Infinity);
+    for (let s = 0; s < stati; s++) {
+      let m = v[s];
+      if (t === da) m = s <= 1 ? 0 : -Infinity;
+      else {
+        if (s && v[s - 1] > m) m = v[s - 1];
+        if (s > 1 && s % 2 && segno(s) !== segno(s - 2) && v[s - 2] > m) m = v[s - 2];
+      }
+      w[s] = m + p[t * SEGNI + segno(s)];
+    }
+    v = w;
+  }
+  return Math.max(v[stati - 1], v[stati - 2]);
+}
+
+/** Il prodotto che somiglia di più ai segni; null se la parola è già giusta o niente è abbastanza vicino. */
+function parolaNota(letta: string, p: Float32Array, da: number, a: number, lessico: string[]): string | null {
+  const l = semplice(letta);
+  if (lessico.some(x => semplice(x) === l)) return null;
+  const libera = somiglianza(p, da, a, l);
+  let primo = -Infinity, secondo = -Infinity, scelta = '';
+  for (const x of lessico) {
+    const s = semplice(x);
+    if (s.length < 4 || Math.abs(s.length - l.length) > 2) continue;
+    // le prime lettere sono di solito le più chiare, la fine è spesso schiacciata o tagliata dal bordo
+    const inizio = s.slice(0, 3) === l.slice(0, 3) ? VANTAGGIO_INIZIO : 0;
+    const v = (somiglianza(p, da, a, s) - libera) / s.length + inizio;
+    if (v > primo) { secondo = primo; primo = v; scelta = x; }
+    else if (v > secondo) secondo = v;
+  }
+  // singolare e plurale vanno bene entrambi: resta com'è scritto
+  if (semplice(scelta).slice(0, -1) === l.slice(0, -1) && semplice(scelta).length === l.length && /[aeio]$/.test(l)) return null;
+  return primo > SCARTO_MASSIMO && primo - secondo > DISTACCO ? scelta : null;
 }
 
 const mediana = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1] ?? 0;
@@ -187,7 +272,8 @@ export function unisciPezzi(pezzi: Pezzo[]): RigaLavagna[] {
         const o = out[out.length - 1];
         o.testo += ' ' + q.p.testo;
         o.fiducia = Math.min(o.fiducia, q.p.fiducia);
-      } else out.push({ testo: q.p.testo, fiducia: q.p.fiducia });
+        o.corrette = [...(o.corrette || []), ...q.p.corrette];
+      } else out.push({ testo: q.p.testo, fiducia: q.p.fiducia, corrette: q.p.corrette });
       ultimo = q;
     }
   }
