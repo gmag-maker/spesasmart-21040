@@ -367,6 +367,7 @@ export const GIORNI_OFFERTA_SENZA_SCADENZA = 7;
 export function ripulisci(d: Catalogo, ora = Date.now()): Catalogo {
   const prodotti: ProdottoCatalogo[] = [];
   for (let p of d.prodotti) {
+    if (p.nome.includes('&')) p = { ...p, nome: p.nome.replace(/&#0?34;|&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&') };
     // offerta scaduta (telefono senza connessione, catalogo non ancora aggiornato): vale il prezzo normale
     if (p.validoFino && new Date(p.validoFino).getTime() <= ora) {
       if (!p.prezzoPieno || p.prezzoPieno < p.prezzo || scontoImplausibile(p)) continue;

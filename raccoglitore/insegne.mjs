@@ -156,48 +156,14 @@ export const INSEGNE = [
     note: 'Il sito blocca gli accessi automatici (403 Access Denied, verificato il 12/12/2026): prezzi da inserire a mano.'
   },
   {
-    insegna: 'Coop',
-    home: 'https://www.negozi.volantinopiu.com/cooplombardia.html',
-    ricerca: false,
-    offerte: [],
-    scopriOfferte: true,
-    attivo: true,
-    note: 'In prova.'
-  },
-  {
     insegna: 'Tigotà',
     home: 'https://www.tigota.it/',
     ricerca: false,
-    offerte: [],
-    scopriOfferte: true,
+    // detersivi e igiene: le altre offerte (trucco, profumi) non servono alla lista della spesa
+    offerte: ['https://www.tigota.it/offerte-online/offerte-online-pulizia-casa', 'https://www.tigota.it/offerte-online/offerte-online-igiene-persona'],
     attivo: true,
-    note: 'In prova.'
-  },
-  {
-    insegna: "In's Mercato",
-    home: 'https://www.insmercato.it/',
-    ricerca: false,
-    offerte: [],
-    scopriOfferte: true,
-    attivo: true,
-    note: 'In prova.'
-  },
-  {
-    insegna: 'Famila',
-    home: 'https://www.famila.it/',
-    ricerca: false,
-    offerte: [],
-    scopriOfferte: true,
-    attivo: true,
-    note: 'In prova.'
-  },
-  {
-    insegna: 'Conad',
-    home: 'https://www.conad.it/',
-    ricerca: false,
-    offerte: [],
-    scopriOfferte: true,
-    attivo: true,
-    note: 'In prova.'
+    note: 'Prezzi del negozio online: in negozio possono essere diversi (verificato il 25/12/2026).'
   }
+  // Provate il 25/12/2026 e senza prezzi leggibili: Coop (volantinopiu.com), In's Mercato e Famila
+  // pubblicano volantini fatti di immagini o senza prezzi; Conad mostra pochissimi prodotti.
 ];
