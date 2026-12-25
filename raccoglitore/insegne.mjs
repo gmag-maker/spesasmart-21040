@@ -154,5 +154,16 @@ export const INSEGNE = [
     cap: '21049',
     attivo: false,
     note: 'Il sito blocca gli accessi automatici (403 Access Denied, verificato il 12/12/2026): prezzi da inserire a mano.'
+  },
+  {
+    insegna: 'Tigotà',
+    home: 'https://www.tigota.it/',
+    ricerca: false,
+    // detersivi e igiene: le altre offerte (trucco, profumi) non servono alla lista della spesa
+    offerte: ['https://www.tigota.it/offerte-online/offerte-online-pulizia-casa', 'https://www.tigota.it/offerte-online/offerte-online-igiene-persona'],
+    attivo: true,
+    note: 'Prezzi del negozio online: in negozio possono essere diversi (verificato il 25/12/2026).'
   }
+  // Provate il 25/12/2026 e senza prezzi leggibili: Coop (volantinopiu.com), In's Mercato e Famila
+  // pubblicano volantini fatti di immagini o senza prezzi; Conad mostra pochissimi prodotti.
 ];
