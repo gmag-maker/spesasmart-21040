@@ -116,6 +116,12 @@ jobs:
           git config user.name "spesasmart-bot"
           git config user.email "spesasmart-bot@users.noreply.github.com"
           git add data/catalogo.json data/rapporto.md
+          # avvio da un ramo di prova: il risultato va in un ramo a parte, il catalogo dell'app non si tocca
+          if [ "$GITHUB_REF_NAME" != "main" ]; then
+            git commit -q --allow-empty -m "Esito della prova"
+            git push -f origin HEAD:refs/heads/prova-raccolta
+            exit 0
+          fi
           git diff --cached --quiet || git commit -m "Catalogo prezzi $(TZ=Europe/Rome date +'%Y-%m-%d %H:%M')$([ "${{ needs.orario.outputs.rapida }}" = "true" ] && echo ' (rapida)')"
           # durante la raccolta (fino a 90 minuti) qualcuno può aver modificato main:
           # si riallinea prima di pubblicare, con qualche tentativo
