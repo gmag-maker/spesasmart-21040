@@ -25,5 +25,11 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "lang": "it",
+  "scope": "./",
+  "orientation": "portrait",
+  "categories": [
+    "shopping"
   ]
 }
