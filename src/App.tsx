@@ -56,7 +56,6 @@ import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
 import { leggiLavagna } from './lavagna';
 import { articoliDaDettatura } from './dettatura';
 import PulsanteDettatura from './PulsanteDettatura';
-import { leggiConAI, caricaChiaveAI, salvaChiaveAI } from './letturaAI';
 import { indiceCatalogo, cercaSuggerimenti, caricaStorico, ricordaProdotto, marcheNote, COMUNI, type Suggerimento } from './suggerimenti';
 import type { ProdottoCatalogo } from './catalogo';
 import {
@@ -195,57 +194,6 @@ function salvaSulTelefono(chiave: string, valore: unknown) {
 }
 
 // sono Mr. Wolf: risolvo problemi
-function resizeImage(file: File, maxSide = 1600, qualita = 0.8): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-
-        if (width > maxSide || height > maxSide) {
-          if (width > height) {
-            height = Math.round((height * maxSide) / width);
-            width = maxSide;
-          } else {
-            width = Math.round((width * maxSide) / height);
-            height = maxSide;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Canvas context non disponibile'));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', qualita);
-        const base64 = dataUrl.split(',')[1];
-        resolve(base64);
-      };
-      img.onerror = reject;
-      img.src = e.target?.result as string;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-// Lettura con Gemini tramite il server (solo se è avviato e ha la chiave)
-async function leggiConServer(file: File): Promise<any[]> {
-  const res = await fetch('/api/parse-list', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ imageBase64: await resizeImage(file), mimeType: 'image/jpeg' })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()).articoli || [];
-}
-
 function getPriceStatus(timestamp: number) {
   const now = Date.now();
   const diffDays = (now - timestamp) / (1000 * 60 * 60 * 24);
@@ -394,7 +342,6 @@ export default function App() {
   const [extractedOcrItems, setExtractedOcrItems] = useState<any[]>([]);
   const [ocrErrorMessage, setOcrErrorMessage] = useState('');
   const [statoLettura, setStatoLettura] = useState('');
-  const [chiaveAI, setChiaveAI] = useState(caricaChiaveAI);
   const [lettaDalTelefono, setLettaDalTelefono] = useState(false);
   const [compareErrorMessage, setCompareErrorMessage] = useState('');
   const [confronti, setConfronti] = useState<ConfrontoPrezzo[] | null>(null);
@@ -845,30 +792,11 @@ export default function App() {
     setOcrErrorMessage('');
 
     try {
-      let letti: any[] | null = null;
-      let avvisoAI = '';
-      let daTelefono = false;
-      // Con la chiave dell'utente la legge Gemini (adatto alla scrittura a mano).
-      if (chiaveAI) {
-        setStatoLettura('Leggo la scrittura a mano con Gemini…');
-        try {
-          // a Gemini la foto va più grande: le scritte piccole restano leggibili
-          letti = await leggiConAI(await resizeImage(file, 2048, 0.9), chiaveAI, storicoProdotti.map(s => s.testo));
-        } catch (e: any) {
-          avvisoAI = `Lettura con Gemini non riuscita: ${e?.message || 'foto non leggibile'}.`;
-        }
-      }
-      // Su GitHub Pages (indirizzo con sottocartella) il server non c'è.
-      if (!letti?.length && import.meta.env.BASE_URL === '/') letti = await leggiConServer(file).catch(() => null);
-      if (!letti?.length) {
-        daTelefono = true;
-        letti = await leggiLavagna(file, [...COMUNI, ...storicoProdotti.map(s => s.testo)], setStatoLettura);
-      }
+      // La foto resta sul telefono: la legge solo il lettore interno.
+      const letti: any[] = await leggiLavagna(file, [...COMUNI, ...storicoProdotti.map(s => s.testo)], setStatoLettura);
       if (!letti.length) {
-        throw new Error(`${avvisoAI} Non riesco a leggere la lavagnetta: prova più da vicino, senza riflessi e in stampatello${chiaveAI ? '' : ', attiva la lettura della scrittura a mano qui sotto'} oppure scrivi gli articoli a mano.`.trim());
+        throw new Error('Non riesco a leggere la lavagnetta: prova più da vicino, senza riflessi e in stampatello, oppure detta la lista o scrivi gli articoli a mano.');
       }
-      setLettaDalTelefono(daTelefono && !chiaveAI);
-      if (avvisoAI) setOcrErrorMessage(`${avvisoAI} Ho usato il lettore del telefono: controlla bene la lista.`);
 
       setExtractedOcrItems(letti.map((a: any, idx: number) => ({
         id: `${Date.now()}-${idx}`,
@@ -878,6 +806,7 @@ export default function App() {
         formato: a.formato || null,
         sicurezza: a.sicurezza || 'alta'
       })));
+      setLettaDalTelefono(true);
       setListaDettata(false);
       setReviewingOcr(true);
     } catch (err: any) {
@@ -1323,27 +1252,6 @@ export default function App() {
                 </label>
               </div>
             )}
-
-            <details className="text-xs text-slate-600">
-              <summary className="cursor-pointer font-semibold py-2">
-                Lettura della scrittura a mano (facoltativa): {chiaveAI ? 'attiva' : 'non attiva'}
-              </summary>
-              <p className="mb-2">
-                Il lettore del telefono riconosce bene solo scritte nitide. Con una tua chiave gratuita di{' '}
-                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" className="underline">Google AI Studio</a>{' '}
-                la foto viene letta da Gemini: in questo caso viene inviata a Google (nel piano gratuito può usarla per migliorare i suoi servizi).
-                La chiave resta salvata solo su questo dispositivo; per disattivare, svuota il campo.
-              </p>
-              <input
-                type="password"
-                autoComplete="off"
-                value={chiaveAI}
-                onChange={e => { const v = e.target.value.trim(); setChiaveAI(v); salvaChiaveAI(v); }}
-                placeholder="Incolla qui la chiave Gemini"
-                aria-label="Chiave Gemini"
-                className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 bg-white text-slate-900"
-              />
-            </details>
           </div>
 
           {/* Loading OCR */}
@@ -1564,9 +1472,6 @@ export default function App() {
             <h4 className="text-base font-bold text-red-900">Ricerca volantini non riuscita</h4>
             <p className="text-xs text-red-700 max-w-lg mx-auto">
               {(() => {
-                if (compareErrorMessage.includes('402') || compareErrorMessage.includes('RESOURCE_EXHAUSTED') || compareErrorMessage.includes('prepaid')) {
-                  return "Crediti dell'API Gemini esauriti: ricarica i crediti o verifica la fatturazione del progetto in Google AI Studio, poi premi Riprova ricerca.";
-                }
                 const match = compareErrorMessage.match(/\b\d{3}\b/);
                 return match ? `Errore ${match[0]}` : 'Errore 500';
               })()}
@@ -2467,8 +2372,8 @@ export default function App() {
             </p>
             {lettaDalTelefono && (
               <p className="text-xs bg-amber-50 border border-amber-200 text-amber-900 rounded-xl p-2">
-                Letta dal telefono: con la scrittura a mano possono sfuggire quantità o articoli. Per una lettura migliore attiva
-                la «Lettura della scrittura a mano» sotto i pulsanti della foto.
+                Letta dal telefono: con la scrittura a mano possono sfuggire quantità o articoli. Controlla la lista
+                prima di confermare, oppure usa «Detta la lista».
               </p>
             )}
             <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
