@@ -154,5 +154,50 @@ export const INSEGNE = [
     cap: '21049',
     attivo: false,
     note: 'Il sito blocca gli accessi automatici (403 Access Denied, verificato il 12/12/2026): prezzi da inserire a mano.'
+  },
+  {
+    insegna: 'Coop',
+    home: 'https://www.negozi.volantinopiu.com/cooplombardia.html',
+    ricerca: false,
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'In prova.'
+  },
+  {
+    insegna: 'Tigotà',
+    home: 'https://www.tigota.it/',
+    ricerca: false,
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'In prova.'
+  },
+  {
+    insegna: "In's Mercato",
+    home: 'https://www.insmercato.it/',
+    ricerca: false,
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'In prova.'
+  },
+  {
+    insegna: 'Famila',
+    home: 'https://www.famila.it/',
+    ricerca: false,
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'In prova.'
+  },
+  {
+    insegna: 'Conad',
+    home: 'https://www.conad.it/',
+    ricerca: false,
+    offerte: [],
+    scopriOfferte: true,
+    attivo: true,
+    note: 'In prova.'
   }
 ];
