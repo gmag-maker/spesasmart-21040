@@ -7,7 +7,7 @@
   "scripts": {
     "raccogli": "node raccogli.mjs",
     "diagnosi": "node raccogli.mjs --diagnosi",
-    "test": "node --test test/estrattori.test.mjs test/lettori.test.mjs test/volantini.test.mjs test/orario.test.mjs",
+    "test": "node --test test/estrattori.test.mjs test/lettori.test.mjs test/volantini.test.mjs test/orario.test.mjs test/normali.test.mjs",
     "rapida": "node raccogli.mjs --rapida"
   },
   "dependencies": {

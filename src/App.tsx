@@ -928,7 +928,7 @@ export default function App() {
             const p = dalSito.prodotto;
             const scadenza = p.validoFino
               ? `offerta fino al ${new Date(p.validoFino).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`
-              : `dal sito il ${new Date(p.rilevatoIl).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`;
+              : `${p.normale ? 'prezzo normale, visto il' : 'dal sito il'} ${new Date(p.rilevatoIl).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`;
             newConfronti.push({
               articolo_id: art.id,
               prodotto_richiesto: art.prodotto,
@@ -2295,6 +2295,7 @@ export default function App() {
                     // prezzi fermi da più di 3 giorni: si mostrano, ma segnalati
                     const vecchi = hasProd && !!info?.aggiornatoIl && Date.now() - new Date(info.aggiornatoIl).getTime() > 3 * 86400000;
                     const motivoErrore = !info ? 'non raccolta: prezzi a mano'
+                      : stato === 'normali' ? 'prezzi normali (nessun volantino in corso)'
                       : stato === 'scaduto' ? 'prezzi scaduti'
                       : info.errori?.[0] || 'nessun prezzo: inserisci a mano';
 
