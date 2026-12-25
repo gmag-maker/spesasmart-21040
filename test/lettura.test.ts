@@ -23,3 +23,29 @@ test('scambi tipici sulla scrittura a mano', () => {
 test('le parole note al plurale restano come scritte', () => {
   assert.equal(leggi('pomodori')[0][0], 'pomodori');
 });
+
+test('parole attaccate e cifre scambiate per lettere', () => {
+  assert.deepEqual(leggi('-uova6'), [['uova', 1, '6 pz']]);
+  assert.deepEqual(leggi('Uova b'), [['uova', 1, '6 pz']]);
+  assert.deepEqual(leggi('birra xb'), [['birra', 6, null]]);
+  assert.deepEqual(leggi('Tonnox3'), [['tonno', 3, null]]);
+  assert.deepEqual(leggi('zuccherol kg'), [['zucchero', 1, '1 kg']]);
+  assert.deepEqual(leggi('mele / ky'), [['mele', 1, '1 kg']]);
+  assert.deepEqual(leggi('patate zkg'), [['patate', 1, '2 kg']]);
+  assert.deepEqual(leggi('-0lio11'), [['olio', 1, '1 l']]);
+  assert.deepEqual(leggi('olio/l'), [['olio', 1, '1 l']]);
+  assert.deepEqual(leggi('latte 2 1'), [['latte', 1, '2 l']]);
+  assert.deepEqual(leggi('LATTE ZL'), [['latte', 1, '2 l']]);
+  assert.equal(leggi('cartaigienica')[0][0], 'carta igienica');
+  assert.equal(leggi('prosciuttocotto')[0][0], 'prosciutto cotto');
+  assert.equal(leggi('PARMIGTANO')[0][0], 'parmigiano');
+});
+
+test('le correzioni non toccano ciò che è scritto bene', () => {
+  assert.deepEqual(leggi('latte 1,5 l'), [['latte', 1, '1,5 l']]);
+  assert.equal(leggi('mela')[0][0], 'mela');
+  assert.deepEqual(leggi('latte x11'), [['latte', 11, null]]);
+  assert.deepEqual(leggi('acqua x6'), [['acqua', 6, null]]);
+  assert.deepEqual(leggi('sale 1 kg'), [['sale', 1, '1 kg']]);
+  assert.deepEqual(leggi('farina 00'), [['farina 00', 1, null]]);
+});

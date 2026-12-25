@@ -795,7 +795,7 @@ export default function App() {
       // La foto resta sul telefono: la legge solo il lettore interno.
       const letti: any[] = await leggiLavagna(file, [...COMUNI, ...storicoProdotti.map(s => s.testo)], setStatoLettura);
       if (!letti.length) {
-        throw new Error('Non riesco a leggere la lavagnetta: prova più da vicino, senza riflessi e in stampatello, oppure detta la lista o scrivi gli articoli a mano.');
+        throw new Error('Non riesco a leggere la lista: prova più da vicino e senza riflessi, oppure detta la lista o scrivi gli articoli a mano.');
       }
 
       setExtractedOcrItems(letti.map((a: any, idx: number) => ({
