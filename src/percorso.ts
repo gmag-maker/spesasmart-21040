@@ -185,7 +185,10 @@ export function ottimizzaPercorso(
   // il migliore tra i giri con almeno minK negozi; se non ce ne sono (un negozio ha già i prezzi più bassi
   // di tutto) il migliore in assoluto
   const ammessi = perNumeroNegozi.filter(p => p.tappe.length >= minK);
-  for (const p of (ammessi.length ? ammessi : perNumeroNegozi)) {
+  // mai rinunciare a degli articoli solo per arrivare al numero minimo di tappe
+  const massimo = Math.max(0, ...perNumeroNegozi.map(p => p.trovati));
+  const completi = ammessi.filter(p => p.trovati === massimo);
+  for (const p of (completi.length ? completi : perNumeroNegozi)) {
     if (meglio(p, migliore, penalita)) migliore = p;
   }
   return { migliore, perNumeroNegozi };

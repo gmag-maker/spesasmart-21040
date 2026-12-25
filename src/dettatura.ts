@@ -55,7 +55,9 @@ const eDi = (t: string | undefined) => !!t && /^(?:di|d['’])$/i.test(t);
 
 /** Numeri a parole in cifre, "un chilo e mezzo" → "1,5 chilo", "500g" → "500 g". */
 export function numeriInCifre(testo: string): string {
+  // "pizza quattro formaggi", "cinque cereali": fanno parte del nome, non sono quantità
   return testo
+    .replace(/(?<!\p{L})(qu)(attro\s+(?:formaggi|stagioni))|(?<!\p{L})(ci)(nque\s+cereali)/giu, '$1$3\u0001$2$4')
     .replace(/(\d)\.(?=\d{3}(?!\d))/g, '$1')           // 1.000 → 1000
     .replace(/(\d)\.(?=\d)/g, '$1,')                   // 1.5 → 1,5
     .replace(/([\p{L}])['’](?=\p{L})/gu, "$1' ")       // un'insalata, d'acqua
@@ -67,7 +69,8 @@ export function numeriInCifre(testo: string): string {
     .replace(RE_NUMERI, m => NUMERI[m.toLowerCase()])
     .replace(/(\d+) virgola (\d+)/gi, '$1,$2')
     .replace(/(\d+)\s+(\p{L}+) e 0,5(?!\d)/gu, (m, n, u) => (eMisura(u) ? `${n},5 ${u}` : m))
-    .replace(/(\d)\s*(kg|hg|gr|g|cl|ml|lt|l)(?![\p{L}])/giu, '$1 $2');
+    .replace(/(\d)\s*(kg|hg|gr|g|cl|ml|lt|l)(?![\p{L}])/giu, '$1 $2')
+    .replace(/\u0001/g, '');
 }
 
 /** Divide una frase detta senza pause: "latte pane sei uova" → latte / pane / 6 uova. */
@@ -86,7 +89,7 @@ function dividiSenzaPause(testo: string, capi: Set<string>, noti: string[]): str
       nuovo = true;
     } else if (haProdotto && capi.has(semplice(t)) && !LEGAMI.has((tutti[i - 1] || '').toLowerCase())) {
       const coppia = `${prima} ${semplice(t)}`;
-      nuovo = !noti.some(n => ` ${n} `.includes(` ${coppia} `));
+      nuovo = coppia !== 'cinque cereali' && !noti.some(n => ` ${n} `.includes(` ${coppia} `));
     }
     if (nuovo) { pezzi.push([]); haProdotto = false; }
     pezzi[pezzi.length - 1].push(t);

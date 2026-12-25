@@ -1,3 +1,4 @@
+import { numeriInCifre } from '../src/dettatura';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { articoliDaDettatura, unisciFinali } from '../src/dettatura';
@@ -56,4 +57,14 @@ test('marche e parole di riempimento', () => {
 test('ripetizioni di Android', () => {
   assert.deepEqual(unisciFinali(['latte', 'latte e', 'latte e pane', 'latte e pane']), ['latte e pane']);
   assert.deepEqual(unisciFinali(['pane', 'panettone']), ['pane', 'panettone']);
+});
+
+test("i numeri che fanno parte del nome restano parole", () => {
+  assert.equal(numeriInCifre("pizza quattro formaggi e due latte"), "pizza quattro formaggi e 2 latte");
+  assert.equal(numeriInCifre("biscotti cinque cereali"), "biscotti cinque cereali");
+});
+
+test('il nome con un numero resta un solo articolo', () => {
+  assert.deepEqual(detta('biscotti cinque cereali').map(a => a[1]), [1]);
+  assert.equal(detta('pizza quattro formaggi').length, 1);
 });
