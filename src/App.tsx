@@ -62,7 +62,7 @@ import {
   Catalogo,
   caricaCatalogo,
   catalogoInCache,
-  trovaNelCatalogo,
+  abbinaInsegne,
   urlCatalogoSalvato,
   salvaUrlCatalogo,
   listaPerRaccoglitore
@@ -127,6 +127,8 @@ interface ConfrontoPrezzo {
   url_fonte?: string | null;
   data_offerta?: string | null;
   fonte: string;
+  prezzo_confezione?: number;   // prezzo della confezione venduta (alla cassa)
+  nota_confezione?: string;     // che cosa si compra davvero, se diverso da quanto confrontato
 }
 
 interface StoricoItem {
@@ -379,13 +381,14 @@ export default function App() {
   const [catalogoErrore, setCatalogoErrore] = useState<string>('');
   // abbinare un articolo al catalogo costa: il risultato si ricorda finché i prezzi non cambiano
   const abbina = useMemo(() => {
-    const noti = new Map<string, ReturnType<typeof trovaNelCatalogo>>();
+    const insegne = SUPERMARKETS_LIST.map(s => s.insegna);
+    const noti = new Map<string, ReturnType<typeof abbinaInsegne>>();
     return (art: Articolo, insegna: string) => {
-      const chiave = JSON.stringify([insegna, art.prodotto, art.brand_preferito, art.formato, art.confezioni]);
-      if (!noti.has(chiave)) noti.set(chiave, trovaNelCatalogo(art, insegna, catalogo));
-      return noti.get(chiave)!;
+      const chiave = JSON.stringify([art.prodotto, art.brand_preferito, art.formato]);
+      if (!noti.has(chiave)) noti.set(chiave, abbinaInsegne(art, insegne, catalogo));
+      return noti.get(chiave)!.get(insegna) ?? null;
     };
-  }, [catalogo]);
+  }, [catalogo, SUPERMARKETS_LIST]);
   const [loadingCatalogo, setLoadingCatalogo] = useState(false);
   const [mostraImpostazioniCatalogo, setMostraImpostazioniCatalogo] = useState(false);
   const [urlCatalogo, setUrlCatalogo] = useState<string>(() => urlCatalogoSalvato());
@@ -934,7 +937,11 @@ export default function App() {
               verificato: store.verificato,
               distanza_km: store.distanza,
               disponibile: true,
-              prodotto_rilevato: `${p.nome}${dalSito.marcaDiversa ? ' (marca diversa)' : ''}${dalSito.riproporzionato ? ' (prezzo riproporzionato al formato)' : ''}`,
+              prodotto_rilevato: `${p.nome}${dalSito.marcaDiversa ? ' (marca diversa)' : ''}${dalSito.riproporzionato ? ` (prezzo riportato a ${dalSito.quantita || art.formato})` : ''}`,
+              prezzo_confezione: p.prezzo,
+              nota_confezione: `${p.nome}${p.formato && !p.nome.includes(p.formato) ? `, ${p.formato}` : ''}` + (dalSito.riproporzionato
+                ? ` · confezione € ${p.prezzo.toFixed(2)}, confronto su ${dalSito.quantita || art.formato}`
+                : dalSito.quantitaIncerta ? ' · quantità non confrontabile: controlla la confezione' : ''),
               prezzo_offerta: p.inOfferta ? dalSito.prezzoConfezione : null,
               prezzo_standard: p.inOfferta && dalSito.prezzoPienoConfezione ? dalSito.prezzoPienoConfezione : dalSito.prezzoConfezione,
               prezzo_unitario_euro: p.prezzoUnitario || 0,
@@ -1106,6 +1113,11 @@ export default function App() {
     // migliore combinazione tra 2 o 3 negozi (il negozio unico resta come riferimento)
     return ottimizzaPercorso(articoli, negozi, tabellaPrezzi, posizione, { maxNegozi: 3, minNegozi: 2 });
   }, [confronti, tabellaPrezzi, articoli, negozi, posizione]);
+  const confrontoDi = useMemo(() => new Map((confronti || []).map(c => [`${c.insegna}___${c.articolo_id}`, c])), [confronti]);
+  // quanto si paga davvero con le confezioni vendute: può differire dal totale a parità di quantità
+  const allaCassa = (tappe: { negozio: Negozio; articoli: { articolo: { id: string; confezioni: number }; prezzoUnitario: number }[] }[]) =>
+    tappe.reduce((s, t) => s + t.articoli.reduce((n, x) =>
+      n + (confrontoDi.get(`${t.negozio.insegna}___${x.articolo.id}`)?.prezzo_confezione ?? x.prezzoUnitario) * x.articolo.confezioni, 0), 0);
   // giro mostrato nella checklist: il migliore, oppure quello toccato nella tabella
   const [giroScelto, setGiroScelto] = useState<number | null>(null);
   useEffect(() => { setGiroScelto(null); }, [percorso]);
@@ -1785,6 +1797,15 @@ export default function App() {
                               <div className="text-2xl font-extrabold cifre text-primario">
                                 € {winner.totale.toFixed(2)}
                               </div>
+                              {(() => {
+                                const cassa = articoli.reduce((s, a) => {
+                                  const c = confrontoDi.get(`${winner.insegna}___${a.id}`);
+                                  return s + (c?.prezzo_confezione ?? tabellaPrezzi[a.id]?.[winner.insegna] ?? 0) * a.confezioni;
+                                }, 0);
+                                return Math.abs(cassa - winner.totale) >= 0.01 && (
+                                  <div className="text-xs text-slate-700">a parità di quantità · <strong>alla cassa circa € {cassa.toFixed(2)}</strong></div>
+                                );
+                              })()}
                               {winner.trovati < articoli.length && (
                                 <div className="text-xs font-semibold text-amber-800">
                                   Totale parziale: {winner.trovati} articoli su {articoli.length}
@@ -1936,6 +1957,11 @@ export default function App() {
                           </div>
                           <div className="text-right">
                             <div className="text-4xl font-bold cifre text-slate-900">€ {m.spesa.toFixed(2)}</div>
+                            {Math.abs(allaCassa(m.tappe) - m.spesa) >= 0.01 && (
+                              <div className="text-xs text-slate-700 mb-1">
+                                a parità di quantità · <strong>alla cassa circa € {allaCassa(m.tappe).toFixed(2)}</strong>
+                              </div>
+                            )}
                             {unico && unico !== m && unico.trovati === m.trovati && unico.spesa > m.spesa && (
                               <span className="text-xs bg-green-700 text-white px-2.5 py-1 rounded-full font-bold">
                                 € {(unico.spesa - m.spesa).toFixed(2)} in meno di un solo negozio
@@ -1992,7 +2018,7 @@ export default function App() {
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
                           <h4 className="text-xs font-bold text-slate-600">Checklist per tappa (spunta mentre fai la spesa)</h4>
-                          <span className="text-xs text-slate-500 font-medium">
+                          <span className="text-xs text-slate-500 font-medium whitespace-nowrap shrink-0 pl-3">
                             {m.tappe.flatMap(t => t.articoli).filter(i => checkedItems[i.articolo.id]).length} / {m.trovati} completati
                           </span>
                         </div>
@@ -2000,7 +2026,7 @@ export default function App() {
                           <div key={t.negozio.id} className="space-y-2">
                             <div className="flex items-center justify-between text-xs font-bold text-slate-800">
                               <span>{ti + 1}. {t.negozio.insegna} <span className="font-normal text-slate-600">— {t.negozio.indirizzo} ({t.negozio.distanza} km){t.negozio.categoria ? ` · ${ETICHETTA_CATEGORIA[t.negozio.categoria]}` : ''}</span></span>
-                              <span>€ {t.spesa.toFixed(2)}</span>
+                              <span className="whitespace-nowrap shrink-0 pl-3">€ {t.spesa.toFixed(2)}</span>
                             </div>
                             {t.articoli.map(item => {
                               const key = item.articolo.id;
@@ -2015,9 +2041,12 @@ export default function App() {
                                     <div className="font-bold text-sm text-slate-900">
                                       {item.articolo.prodotto}
                                       <span className="ml-2 font-mono font-normal bg-slate-100 px-1.5 py-0.5 rounded text-xs">× {item.articolo.confezioni}</span>
+                                      {confrontoDi.get(`${t.negozio.insegna}___${key}`)?.nota_confezione && (
+                                        <div className="text-xs font-normal text-slate-600">{confrontoDi.get(`${t.negozio.insegna}___${key}`)!.nota_confezione}</div>
+                                      )}
                                     </div>
                                   </div>
-                                  <div className="text-right">
+                                  <div className="text-right whitespace-nowrap shrink-0 pl-3">
                                     <div className="text-sm font-extrabold cifre text-slate-900">€ {item.costo.toFixed(2)}</div>
                                     <div className="text-xs text-slate-500">€ {item.prezzoUnitario.toFixed(2)} cad.</div>
                                   </div>
