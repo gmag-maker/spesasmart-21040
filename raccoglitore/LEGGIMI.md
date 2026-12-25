@@ -50,7 +50,8 @@ Per le altre insegne:
 
 Regole di cortesia: rispetta `robots.txt`, fa una pausa di 2,5–4 secondi tra le pagine e gira
 una volta al giorno. Se un'insegna non restituisce nulla, si tengono i suoi dati del giro
-precedente (fino a 14 giorni). Le offerte scadute vengono tolte.
+precedente (fino a 14 giorni). Quando un'offerta scade, o il volantino manca, il prodotto resta al
+**prezzo normale** (quello pieno barrato del volantino) per 60 giorni, con la data in cui è stato visto (`normali.mjs`).
 
 ## Messa in funzione su GitHub (una volta sola)
 
