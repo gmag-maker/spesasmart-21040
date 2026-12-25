@@ -21,6 +21,7 @@ import { estraiDalDom } from './dom.mjs';
 import { prodottiPenny, prodottiEurospin, pagineEurospin, prodottiIper, datiMdDaHtml, prodottiMd, prodottiUnes, volantiniEsselunga, pdfDaPaginaEsselunga, prodottiDaTestoPdf } from './lettori.mjs';
 import { testoPdf } from './pdf.mjs';
 import { regolePer, consentito } from './robots.mjs';
+import { conNormali } from './normali.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // sono Mr. Wolf: risolvo problemi
@@ -654,7 +655,16 @@ async function main() {
     }
   }
   // via le offerte scadute
-  const validi = nuovi.filter(p => !p.validoFino || new Date(p.validoFino).getTime() > ora);
+  const inCorso = nuovi.filter(p => !p.validoFino || new Date(p.validoFino).getTime() > ora);
+  // al loro posto, e dove il volantino manca, il prezzo normale visto negli ultimi due mesi
+  const validi = conNormali(inCorso, [...nuovi, ...(precedente?.prodotti || [])], ora);
+  for (const [ins, st] of Object.entries(statoInsegne)) {
+    const suoi = validi.filter(p => p.insegna === ins);
+    st.prodotti = suoi.length;
+    st.offerte = suoi.filter(p => p.inOfferta).length;
+    st.normali = suoi.filter(p => p.normale).length;
+    if (suoi.length && suoi.length === st.normali) st.stato = 'normali';
+  }
 
   const catalogo = {
     versione: 1,

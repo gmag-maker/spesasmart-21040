@@ -15,6 +15,7 @@ export interface ProdottoCatalogo {
   url: string | null;
   fonte: string;
   query: string | null;
+  normale?: boolean;             // prezzo di tutti i giorni, ricordato da un volantino passato
   rilevatoIl: string;
 }
 
@@ -365,7 +366,13 @@ export const GIORNI_OFFERTA_SENZA_SCADENZA = 7;
 
 export function ripulisci(d: Catalogo, ora = Date.now()): Catalogo {
   const prodotti: ProdottoCatalogo[] = [];
-  for (const p of d.prodotti) {
+  for (let p of d.prodotti) {
+    // offerta scaduta (telefono senza connessione, catalogo non ancora aggiornato): vale il prezzo normale
+    if (p.validoFino && new Date(p.validoFino).getTime() <= ora) {
+      if (!p.prezzoPieno || p.prezzoPieno < p.prezzo || scontoImplausibile(p)) continue;
+      const prezzoUnitario = p.prezzoUnitario ? Math.round(p.prezzoUnitario * (p.prezzoPieno / p.prezzo) * 100) / 100 : null;
+      p = { ...p, prezzo: p.prezzoPieno, prezzoPieno: null, inOfferta: false, validoFino: null, prezzoUnitario, normale: true };
+    }
     if (scontoImplausibile(p) || /\breparto\b.*\bpresente\b/i.test(p.nome)) continue; // avvisi del volantino, non prodotti
     const giorni = (ora - new Date(p.rilevatoIl).getTime()) / 86400000;
     if (p.inOfferta && !p.validoFino && giorni > GIORNI_OFFERTA_SENZA_SCADENZA) {
