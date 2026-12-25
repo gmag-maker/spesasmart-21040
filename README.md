@@ -23,8 +23,7 @@ vicini a te, e calcola il giro spesa più conveniente. Gratis, senza chiavi a pa
   (piano gratuito, progetto `spesasmart`): tabella `liste`, leggibile solo con il codice
   tramite le funzioni `leggi_lista` e `salva_lista`. Chi ha il link può modificare la lista.
 - **Foto della lista**: il testo si legge sul telefono (OCR gratuito, senza chiave) e si controlla
-  prima di usarlo; meglio scrivere in stampatello. Con il server avviato e una chiave Gemini del
-  piano gratuito la legge Gemini, più precisa con la scrittura a mano.
+  prima di usarlo; meglio scrivere in stampatello. La foto non lascia il telefono.
 
 ## Pubblicazione gratuita su GitHub Pages
 
@@ -40,7 +39,7 @@ npm install
 npm run dev
 ```
 
-Per leggere la foto con Gemini (facoltativo) copia `.env.example` in `.env` e metti la tua `GEMINI_API_KEY`.
+Il server ha ancora l'indirizzo `/api/parse-list` (Gemini), ma l'app non lo usa più.
 
 ## Raccoglitore prezzi
 

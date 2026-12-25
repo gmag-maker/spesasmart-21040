@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { estraiListaDaRighe } from '../src/lavagna';
-import { articoliDaRisposta, istruzioni } from '../src/letturaAI';
 import { COMUNI } from '../src/suggerimenti';
 
 const leggi = (testo: string) => estraiListaDaRighe([{ testo, fiducia: 90 }], COMUNI)
@@ -23,12 +22,4 @@ test('scambi tipici sulla scrittura a mano', () => {
 
 test('le parole note al plurale restano come scritte', () => {
   assert.equal(leggi('pomodori')[0][0], 'pomodori');
-});
-
-test('risposta di Gemini: voci vuote scartate e valori strani corretti', () => {
-  const r = articoliDaRisposta(JSON.stringify({ articoli: [
-    { prodotto: 'Latte', confezioni: 500, formato: 'null', sicurezza: 'forse' }, { prodotto: ' ', confezioni: 1 }
-  ] }));
-  assert.deepEqual(r, [{ prodotto: 'Latte', brand_preferito: null, confezioni: 1, formato: null, sicurezza: 'bassa' }]);
-  assert.match(istruzioni(['Latte di capra']), /Latte di capra/);
 });
