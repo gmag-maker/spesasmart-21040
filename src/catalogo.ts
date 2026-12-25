@@ -40,6 +40,8 @@ export interface Abbinamento {
   prezzoPienoConfezione: number | null;
   riproporzionato: boolean;      // formato diverso: prezzo ricalcolato dal prezzo al kg/l
   marcaDiversa: boolean;
+  quantita?: string;             // lista senza formato: quantità a cui sono riportati i prezzi ("250 g")
+  quantitaIncerta?: boolean;     // il negozio non dice quanto prodotto c'è: prezzo della confezione così com'è
 }
 
 // sono Mr. Wolf: risolvo problemi
@@ -88,6 +90,7 @@ export function tokens(s: string | null | undefined): string[] {
 // altrimenti "pane" troverebbe "panettone" e "latte" troverebbe "latteria".
 function stessaParola(a: string, b: string): boolean {
   if (a === b) return true;
+  if (/^latt[ae]$/.test(a) && /^latt[ae]$/.test(b)) return false; // la latta non è il plurale del latte
   const corta = Math.min(a.length, b.length);
   if (corta <= 5) return corta >= 4 && a.length === b.length && a.slice(0, -1) === b.slice(0, -1) && /[aeiou]{2}/.test(a.slice(-1) + b.slice(-1));
   // "biscotti"/"biscotto", "pomodori"/"pomodorini", ma non "assorbenti"/"assortiti"
@@ -150,7 +153,9 @@ const UNITA: Record<string, [number, 'g' | 'ml' | 'pz']> = {
 
 export function parseFormato(testo: string | null | undefined): { base: number; dim: 'g' | 'ml' | 'pz' } | null {
   if (!testo) return null;
-  const s = String(testo).toLowerCase().replace(/,/g, '.');
+  const s = String(testo).toLowerCase().replace(/,/g, '.')
+    // "4+2 rotoli" sono 6 rotoli
+    .replace(/(\d+)\s*\+\s*(\d+)(?=\s*(?:pz|pezzi|rotoli|uova|capsule|lavaggi)\b)/g, (_, a, b) => String(+a + +b));
   const re = /(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|gr|g|hg|litri|litro|lt|l|ml|cl|pz|pezzi|rotoli|uova|capsule|lavaggi)\b/g;
   let m: RegExpExecArray | null;
   let best: { base: number; dim: 'g' | 'ml' | 'pz' } | null = null;
@@ -161,6 +166,12 @@ export function parseFormato(testo: string | null | undefined): { base: number; 
     if (base > 0) best = { base, dim };
   }
   return best;
+}
+
+/** Quanto prodotto c'è nella confezione; "4+2 rotoli" nel nome vale più del formato, dove spesso resta solo il 2. */
+function misuraProdotto(p: ProdottoCatalogo) {
+  const nome = parseFormato(p.nome);
+  return nome && /\d\s*\+\s*\d+\s*(?:pz|pezzi|rotoli|uova|capsule|lavaggi)\b/i.test(p.nome) ? nome : parseFormato(p.formato) || nome;
 }
 
 // ---------- categorie incompatibili ----------
@@ -175,7 +186,7 @@ const ALTRO_PRODOTTO = [
   'grigliat', 'affumicat', 'precott', 'pronto', 'pronta', 'condit', 'marinat', 'surgel', 'liofilizz',
   'formaggi', 'formaggio', 'burro', 'panna', 'mascarpone', 'ricotta', 'stracchino', 'caffe', 'cacao', 'te ',
   'bevanda', 'drink', 'frullat', 'succo', 'shampoo', 'bagnoschiuma', 'sapone', 'detersiv', 'cibo', 'crocchin',
-  'caramell', 'sandwich', 'gatto', 'gatti', 'cane ', 'cani ', 'baby', 'neonat', 'proseguimento', 'nidina', 'lattant', 'omogeneizz',
+  'caramell', 'sandwich', 'nettar', 'gatto', 'gatti', 'cane ', 'cani ', 'baby', 'neonat', 'proseguimento', 'nidina', 'lattant', 'omogeneizz',
   'lompo', 'pate ', 'vitel', 'panciott', 'panzerott', 'panettone', 'pandoro', 'colomba', 'tazzin', 'bicchier', 'porcellana', 'decongelat', 'micellar', 'demineralizz', 'ossigenat', 'senza lattosio', 'zymil', 'polvere', 'condensat'
 ];
 
@@ -194,7 +205,7 @@ function altroProdotto(richiesta: string, nome: string): boolean {
 
 // ---------- abbinamento ----------
 
-export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalogo: Catalogo | null, ora = Date.now()): Abbinamento | null {
+export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalogo: Catalogo | null, ora = Date.now(), ogniMisura = false): Abbinamento | null {
   if (!catalogo) return null;
   const candidati = catalogo.prodotti.filter(p => p.insegna === insegna && p.prezzo > 0 &&
     (!p.validoFino || new Date(p.validoFino).getTime() > ora));
@@ -222,7 +233,7 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
     let prezzoConfezione = p.prezzo;
     let prezzoPienoConfezione = p.prezzoPieno;
     let riproporzionato = false;
-    const fProd = parseFormato(p.formato) || parseFormato(p.nome);
+    const fProd = misuraProdotto(p);
     // prezzo al kg/l impossibile per la spesa di tutti i giorni: dato da scartare
     // (nessun tetto al prezzo al kg: cosmetici, profumi e detersivi possono costare molto al kg)
     if (!fProd && p.prezzo > 150) continue;
@@ -248,7 +259,7 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
       } else {
         const rapporto = fRich.base / fProd.base;
         // formati troppo diversi (250 g contro 4x250 g, 1 l contro 6x1,5 l): non confrontabili
-        if (rapporto < 0.5 || rapporto > 2) continue;
+        if (!ogniMisura && (rapporto < 0.5 || rapporto > 2)) continue;
         // formato del sito incoerente con il suo prezzo al kg/l (es. "1 kg" a 3,19 € ma 9,11 €/kg):
         // vale il prezzo al kg/l, che il sito calcola sulla confezione vera
         const u = (p.unitaPrezzoUnitario || '').toLowerCase();
@@ -265,7 +276,8 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
           prezzoPienoConfezione = p.prezzoPieno ? Math.round(p.prezzoPieno * rapporto * 100) / 100 : null;
           riproporzionato = true;
         }
-        if (rapporto < 0.8 || rapporto > 1.25) punteggio -= 0.1;
+        if (rapporto < 0.5 || rapporto > 2) punteggio -= 0.2;
+        else if (rapporto < 0.8 || rapporto > 1.25) punteggio -= 0.1;
         else punteggio += 0.1;
       }
     }
@@ -280,6 +292,41 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
     return a.prezzoConfezione - b.prezzoConfezione;
   });
   return risultati[0];
+}
+
+function scriviFormato(base: number, dim: 'g' | 'ml' | 'pz'): string {
+  const n = (v: number) => String(Math.round(v * 100) / 100).replace('.', ',');
+  if (dim === 'pz') return `${n(base)} pz`;
+  return base >= 1000 ? `${n(base / 1000)} ${dim === 'g' ? 'kg' : 'l'}` : `${n(base)} ${dim}`;
+}
+
+/**
+ * Il prodotto di ogni insegna, con prezzi confrontabili. Se la lista non indica il formato si sceglie la misura
+ * più tipica tra i negozi e tutti i prezzi si riportano a quella: altrimenti vincerebbe la confezione più piccola.
+ */
+export function abbinaInsegne(art: ArticoloRichiesto, insegne: string[], catalogo: Catalogo | null, ora = Date.now()): Map<string, Abbinamento> {
+  const out = new Map<string, Abbinamento>();
+  for (const i of insegne) {
+    const a = trovaNelCatalogo(art, i, catalogo, ora);
+    if (a) out.set(i, a);
+  }
+  if (parseFormato(art.formato)) return out;
+
+  const misura = (a: Abbinamento) => misuraProdotto(a.prodotto);
+  const misure = [...out.values()].map(misura).filter(m => m !== null);
+  const conta = (dim: string) => misure.filter(m => m.dim === dim).length;
+  const dim = (['g', 'ml', 'pz'] as const).reduce((x, y) => (conta(y) > conta(x) ? y : x));
+  const basi = misure.filter(m => m.dim === dim).map(m => m.base).sort((a, b) => a - b);
+  if (basi.length < 2) return out;
+  const quantita = scriviFormato(basi[(basi.length - 1) >> 1], dim); // la misura di mezzo
+
+  for (const [i, a] of out) {
+    const pari = trovaNelCatalogo({ ...art, formato: quantita }, i, catalogo, ora, true);
+    // chi vende solo confezioni di misura ignota resta in lista, ma segnalato
+    if (pari && (misura(pari) || pari.riproporzionato)) out.set(i, { ...pari, quantita });
+    else out.set(i, { ...a, quantita, quantitaIncerta: true });
+  }
+  return out;
 }
 
 // ---------- caricamento ----------
@@ -319,7 +366,7 @@ export const GIORNI_OFFERTA_SENZA_SCADENZA = 7;
 export function ripulisci(d: Catalogo, ora = Date.now()): Catalogo {
   const prodotti: ProdottoCatalogo[] = [];
   for (const p of d.prodotti) {
-    if (scontoImplausibile(p)) continue;
+    if (scontoImplausibile(p) || /\breparto\b.*\bpresente\b/i.test(p.nome)) continue; // avvisi del volantino, non prodotti
     const giorni = (ora - new Date(p.rilevatoIl).getTime()) / 86400000;
     if (p.inOfferta && !p.validoFino && giorni > GIORNI_OFFERTA_SENZA_SCADENZA) {
       if (!p.prezzoPieno || p.prezzoPieno < p.prezzo) continue;

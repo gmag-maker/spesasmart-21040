@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { trovaNelCatalogo, ripulisci, type Catalogo, type ProdottoCatalogo } from '../src/catalogo.ts';
+import { abbinaInsegne, parseFormato, trovaNelCatalogo, ripulisci, type Catalogo, type ProdottoCatalogo } from '../src/catalogo.ts';
 import { negoziPredefiniti, riconosciInsegna, POSIZIONE_PREDEFINITA } from '../src/posizione.ts';
 
 const ORA = new Date('2026-12-24T16:00:00Z').getTime();
@@ -18,6 +18,8 @@ const trova = (richiesta: string, nome: string) =>
 test('prodotti diversi non si abbinano', () => {
   for (const [richiesta, nome] of [
     ['Pane', 'Panettone classico'],
+    ['Latte', 'Confezione latta Gourmet'],
+    ['Mele', 'NETTARE MELA E BANANA'],
     ['Assorbenti', 'SANDWICHES ASSORTITI, 250 g'],
     ['Assorbenti', 'CARAMELLE GOMMOSE assortite'],
     ['Zucchine', 'COCA-COLA Zero Zuccheri PET 2 x 1,5 L'],
@@ -75,4 +77,24 @@ test('nomi diversi dello stesso prodotto', () => {
     ['Pane in cassetta', 'Pane bauletto bianco'], ['Bagnoschiuma', 'Bagnodoccia fresco'],
     ['Zucchine', 'ZUCCHINE VERDI'], ['Tè', 'TWININGS Tè English Breakfast 25 filtri']
   ]) assert.equal(trova(richiesta, nome), nome, `${richiesta} / ${nome}`);
+});
+
+test('senza formato i prezzi si confrontano a parità di quantità', () => {
+  const p = (insegna: string, nome: string, formato: string | null, prezzo: number) => ({ ...prod(nome, { formato, prezzo }), insegna });
+  const c = cat(p('A', 'BURRO', '500 g', 3), p('B', 'BURRO', '250 g', 2), p('C', 'BURRO', '100 g', 1.2), p('D', 'Burro italiano', null, 1.5));
+  const m = abbinaInsegne({ id: '1', prodotto: 'Burro' }, ['A', 'B', 'C', 'D', 'E'], c, ORA);
+  assert.deepEqual(['A', 'B', 'C', 'D'].map(i => m.get(i)!.prezzoConfezione), [1.5, 2, 3, 1.5]);
+  assert.equal(m.get('A')!.quantita, '250 g');
+  assert.equal(m.get('A')!.prodotto.prezzo, 3); // il prezzo alla cassa resta disponibile
+  assert.ok(m.get('D')!.quantitaIncerta && !m.get('B')!.quantitaIncerta);
+  assert.equal(m.has('E'), false);
+});
+
+test('con il formato scritto nella lista non cambia nulla', () => {
+  const c = cat(prod('BURRO', { formato: '500 g', prezzo: 3 }));
+  assert.equal(abbinaInsegne({ id: '1', prodotto: 'Burro', formato: '500 g' }, ['X'], c, ORA).get('X')!.quantita, undefined);
+});
+
+test('"4+2 rotoli" sono 6', () => {
+  assert.equal(parseFormato('CARTA IGIENICA 4+2 rotoli - 2 veli')!.base, 6);
 });
