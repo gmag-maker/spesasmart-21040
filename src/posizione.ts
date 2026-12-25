@@ -184,7 +184,8 @@ async function unaRichiesta(url: string, query: string, ms: number): Promise<any
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     // un server che blocca le richieste risponde 200 con {"error": ...} o con una pagina HTML
     const j = await r.json().catch(() => null);
-    if (j && Array.isArray(j.elements)) return j;
+    // elenco vuoto con un avviso: il server è andato in timeout, meglio un altro
+    if (j && Array.isArray(j.elements) && (j.elements.length || !j.remark)) return j;
     throw new Error(j?.error || j?.remark || 'risposta non valida');
   } finally {
     clearTimeout(t);

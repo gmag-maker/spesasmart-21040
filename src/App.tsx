@@ -428,8 +428,17 @@ export default function App() {
     for (const p of catalogoBase?.prodotti || []) m[p.insegna] = (m[p.insegna] || 0) + 1;
     return m;
   }, [catalogoBase]);
-  const [catalogoOrigine, setCatalogoOrigine] = useState<string>(catalogoInCache() ? 'copia salvata' : '');
+  const [catalogoOrigine, setCatalogoOrigine] = useState<string>(() => (catalogoBase ? 'copia salvata' : ''));
   const [catalogoErrore, setCatalogoErrore] = useState<string>('');
+  // abbinare un articolo al catalogo costa: il risultato si ricorda finché i prezzi non cambiano
+  const abbina = useMemo(() => {
+    const noti = new Map<string, ReturnType<typeof trovaNelCatalogo>>();
+    return (art: Articolo, insegna: string) => {
+      const chiave = JSON.stringify([insegna, art.prodotto, art.brand_preferito, art.formato, art.confezioni]);
+      if (!noti.has(chiave)) noti.set(chiave, trovaNelCatalogo(art, insegna, catalogo));
+      return noti.get(chiave)!;
+    };
+  }, [catalogo]);
   const [loadingCatalogo, setLoadingCatalogo] = useState(false);
   const [mostraImpostazioniCatalogo, setMostraImpostazioniCatalogo] = useState(false);
   const [urlCatalogo, setUrlCatalogo] = useState<string>(() => urlCatalogoSalvato());
@@ -979,7 +988,7 @@ export default function App() {
         targetArticoli.forEach(art => {
           const key = `${store.insegna}___${art.id}`;
           const entry = manualPrices[key];
-          const dalSito = trovaNelCatalogo(art, store.insegna, catalogo);
+          const dalSito = abbina(art, store.insegna);
           const rilevatoSito = dalSito ? new Date(dalSito.prodotto.rilevatoIl).getTime() : 0;
           // il prezzo manuale prevale se è più recente di quello raccolto dal sito
           if (dalSito && (!entry || entry.timestamp < rilevatoSito)) {
@@ -1224,6 +1233,7 @@ export default function App() {
               onClick={() => setShowHistoryModal(true)}
               className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-xs flex items-center gap-1.5 transition text-white font-medium"
               title="Storico Liste"
+              aria-label={`Storico liste (${storico.length})`}
             >
               <History className="w-4 h-4 text-amber-300" />
               <span className="hidden sm:inline">Storico ({storico.length})</span>
@@ -1656,7 +1666,7 @@ export default function App() {
                   <div className="space-y-3">
                     {SUPERMARKETS_LIST.map(store => {
                       const isOpen = openAccordions[store.insegna] ?? false;
-                      const enteredCount = articoli.filter(art => manualPrices[`${store.insegna}___${art.id}`] != null || trovaNelCatalogo(art, store.insegna, catalogo) != null).length;
+                      const enteredCount = articoli.filter(art => manualPrices[`${store.insegna}___${art.id}`] != null || abbina(art, store.insegna) != null).length;
 
                       return (
                         <div key={store.id} className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/50">
@@ -1695,7 +1705,7 @@ export default function App() {
                                 className="w-full bg-primario hover:bg-primario-scuro text-white font-bold px-4 py-3 rounded-xl transition flex items-center justify-center gap-2 text-sm min-h-[44px]"
                               >
                                 <ExternalLink className="w-4 h-4 text-amber-300" />
-                                Apri volantino {store.insegna} ({store.comune})
+                                Apri volantino {store.insegna}{store.comune ? ` (${store.comune})` : ''}
                               </a>
 
                               <div className="space-y-3 pt-2">
@@ -1732,7 +1742,7 @@ export default function App() {
                                       </div>
 
                                       {(() => {
-                                        const ab = trovaNelCatalogo(art, store.insegna, catalogo);
+                                        const ab = abbina(art, store.insegna);
                                         if (!ab) return null;
                                         const p = ab.prodotto;
                                         return (
@@ -1833,7 +1843,7 @@ export default function App() {
                           <div className="space-y-1">
                             <span className="text-xs font-bold text-green-800">Vincitore Risparmio Unico</span>
                             <h4 className="text-xl font-extrabold text-slate-900">
-                              {winner.insegna} — {winner.comune}
+                              {winner.insegna}{winner.comune ? ` — ${winner.comune}` : ''}
                             </h4>
                             <div className="text-xs text-slate-600 space-y-1">
                               <div className="flex items-center gap-1.5 text-slate-700 font-medium">
@@ -2146,10 +2156,10 @@ export default function App() {
                       <tr>
                         <th className="p-3">Articolo / Rilevato</th>
                         <th className="p-3">Insegna & Località</th>
-                        <th className="p-3 text-right">Prezzo Offerta (€)</th>
-                        <th className="p-3 text-right">Prezzo Standard (€)</th>
-                        <th className="p-3 text-right">Prezzo Unitario</th>
-                        <th className="p-3 text-center">Tipo & Fonte</th>
+                        <th className="p-3 text-right hidden sm:table-cell">Prezzo Offerta (€)</th>
+                        <th className="p-3 text-right hidden sm:table-cell">Prezzo Standard (€)</th>
+                        <th className="p-3 text-right hidden sm:table-cell">Prezzo Unitario</th>
+                        <th className="p-3 text-center hidden sm:table-cell">Tipo & Fonte</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -2168,9 +2178,14 @@ export default function App() {
                             </td>
                             <td className="p-3">
                               <div className="font-semibold text-emerald-900">{c.insegna}</div>
-                              <div className="text-xs text-slate-600">{c.comune} ({c.distanza_km} km)</div>
+                              <div className="text-xs text-slate-600">{c.comune ? `${c.comune} ` : ''}({c.distanza_km} km)</div>
+                              <div className="sm:hidden mt-1 font-mono font-bold text-slate-900">
+                                {c.disponibile !== false && (c.prezzo_offerta ?? c.prezzo_standard) > 0
+                                  ? <>€ {(c.prezzo_offerta ?? c.prezzo_standard).toFixed(2)}{c.prezzo_offerta != null && <span className="ml-1 font-sans text-amber-800">offerta</span>}</>
+                                  : <span className="font-sans text-slate-500">Non disponibile</span>}
+                              </div>
                             </td>
-                            <td className="p-3 text-right font-mono font-bold">
+                            <td className="p-3 text-right font-mono font-bold hidden sm:table-cell">
                               {c.disponibile !== false && c.prezzo_offerta !== null && c.prezzo_offerta !== undefined ? (
                                 <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md whitespace-nowrap text-xs font-extrabold cifre shadow-xs">
                                   € {c.prezzo_offerta.toFixed(2)}
@@ -2179,13 +2194,13 @@ export default function App() {
                                 <span className="text-slate-500">—</span>
                               )}
                             </td>
-                            <td className="p-3 text-right font-mono font-semibold text-slate-700">
+                            <td className="p-3 text-right font-mono font-semibold text-slate-700 hidden sm:table-cell">
                               {c.disponibile !== false && c.prezzo_standard > 0 ? `€ ${c.prezzo_standard.toFixed(2)}` : '—'}
                             </td>
-                            <td className="p-3 text-right font-mono text-slate-600">
+                            <td className="p-3 text-right font-mono text-slate-600 hidden sm:table-cell">
                               {c.disponibile !== false && c.prezzo_unitario_euro > 0 ? `€ ${c.prezzo_unitario_euro.toFixed(2)} / ${c.unita_misura_unitario || 'kg'}` : '—'}
                             </td>
-                            <td className="p-3 text-center">
+                            <td className="p-3 text-center hidden sm:table-cell">
                               {c.disponibile !== false ? (
                                 <div className="flex flex-col items-center gap-0.5">
                                   {c.tipo_prezzo === 'rilevato' ? (
@@ -2442,7 +2457,7 @@ export default function App() {
             </div>
             {photoThumbnail && !listaDettata && (
               <div className="w-full h-36 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
-                <img src={photoThumbnail} alt="Lavagnetta" className="w-full h-full object-cover" />
+                <img src={photoThumbnail} alt="Lavagnetta" className="w-full h-full object-contain" />
               </div>
             )}
             <p className="text-xs text-slate-600">

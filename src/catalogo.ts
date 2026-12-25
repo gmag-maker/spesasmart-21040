@@ -338,7 +338,8 @@ export function ripulisci(d: Catalogo, ora = Date.now()): Catalogo {
 export async function caricaCatalogo(): Promise<{ catalogo: Catalogo | null; origine: string; errore?: string }> {
   const tentativi: Array<[string, string]> = [];
   const personale = urlCatalogoSalvato() || URL_CATALOGO_PREDEFINITO;
-  if (personale) tentativi.push([personale + (personale.includes('?') ? '&' : '?') + 't=' + Date.now(), 'indirizzo impostato']);
+  // senza marcatempo: se il catalogo non è cambiato il server risponde "uguale" e non si riscarica
+  if (personale) tentativi.push([personale, 'indirizzo impostato']);
   // percorsi relativi alla base dell'app (su GitHub Pages è /spesasmart-21040/, non la radice del dominio)
   const base = import.meta.env.BASE_URL || '/';
   tentativi.push([base + 'api/catalogo', 'server app']);
@@ -347,7 +348,7 @@ export async function caricaCatalogo(): Promise<{ catalogo: Catalogo | null; ori
   let ultimoErrore = '';
   for (const [url, origine] of tentativi) {
     try {
-      const r = await fetch(url, { cache: 'no-store' });
+      const r = await fetch(url, { cache: 'no-cache' });
       if (!r.ok) { ultimoErrore = `${origine}: HTTP ${r.status}`; continue; }
       const d = await r.json();
       if (!valido(d)) { ultimoErrore = `${origine}: formato non valido`; continue; }
