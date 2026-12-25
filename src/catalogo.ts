@@ -125,7 +125,7 @@ export function somiglianza(richiesta: string, nome: string): number {
 
 // "Panzerotti con pomodoro e mozzarella", "patè al tonno", "dischetti di pane": la parola cercata c'è,
 // ma è un ingrediente o un'aggiunta. Il prodotto cercato deve essere il soggetto del nome.
-const INTRODUCE_INGREDIENTE = new Set(['con', 'al', 'allo', 'alla', 'all', 'ai', 'agli', 'alle', 'e', 'ed', 'per', 'gusto', 'sapore', 'ripieno', 'ripieni', 'farcito', 'farciti', 'lievito', 'preparato']);
+const INTRODUCE_INGREDIENTE = new Set(['con', 'in', 'al', 'allo', 'alla', 'all', 'ai', 'agli', 'alle', 'e', 'ed', 'per', 'gusto', 'sapore', 'ripieno', 'ripieni', 'farcito', 'farciti', 'lievito', 'preparato']);
 // "filetti di tonno", "fette di prosciutto": qui il "di" introduce proprio il prodotto cercato
 const TAGLI = /^(filett|petto|petti|fett|cosc|macinat|carne|confezion|bottigli|polpa|bocconcin|vaschett|busta|pacco)/;
 
