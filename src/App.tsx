@@ -56,6 +56,7 @@ import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
 import { leggiLavagna } from './lavagna';
 import { articoliDaDettatura } from './dettatura';
 import PulsanteDettatura from './PulsanteDettatura';
+import InstallaApp from './InstallaApp';
 import { indiceCatalogo, cercaSuggerimenti, caricaStorico, ricordaProdotto, marcheNote, COMUNI, type Suggerimento } from './suggerimenti';
 import type { ProdottoCatalogo } from './catalogo';
 import {
@@ -1216,6 +1217,8 @@ export default function App() {
           </div>
           {statoPosizione && <p className="text-xs text-slate-600">{statoPosizione}</p>}
         </div>
+
+        <InstallaApp />
 
         {/* Section 1: List Input & OCR */}
         <div className="bg-white rounded-2xl p-5 border border-slate-200 space-y-5">
