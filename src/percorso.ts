@@ -29,7 +29,6 @@ export interface PianoSpesa {
 export interface OpzioniPercorso {
   maxNegozi: number;         // 1–4
   minNegozi?: number;        // il "migliore" si sceglie tra i giri con almeno questi negozi (se esistono)
-  maxCandidati?: number;     // negozi considerati (prestazioni)
 }
 
 // prezzi[articoloId][insegna] = prezzo per confezione (offerta se presente)
@@ -54,16 +53,20 @@ function combinazioni<T>(a: T[], k: number): T[][] {
   return out;
 }
 
-// giro più corto casa → negozi → casa (esatto: al massimo 4 negozi = 24 ordini)
-function giroMigliore(origine: Posizione, negozi: Negozio[]): { ordine: Negozio[]; km: number } {
-  let migliore = { ordine: negozi, km: Infinity };
-  for (const ordine of permutazioni(negozi)) {
-    let km = 0;
-    let lat = origine.lat, lng = origine.lng;
-    for (const n of ordine) { km += distanzaKm(lat, lng, n.lat, n.lng); lat = n.lat; lng = n.lng; }
-    km += distanzaKm(lat, lng, origine.lat, origine.lng);
-    if (km < migliore.km) migliore = { ordine, km };
-  }
+// giro più corto casa → negozi → casa: si provano tutti gli ordini e, per ogni insegna, i punti vendita più vicini
+function giroMigliore(origine: Posizione, sedi: Negozio[][]): { ordine: Negozio[]; km: number } {
+  let migliore = { ordine: sedi.map(s => s[0]), km: Infinity };
+  const prova = (i: number, scelti: Negozio[]) => {
+    if (i < sedi.length) { for (const n of sedi[i]) prova(i + 1, [...scelti, n]); return; }
+    for (const ordine of permutazioni(scelti)) {
+      let km = 0;
+      let lat = origine.lat, lng = origine.lng;
+      for (const n of ordine) { km += distanzaKm(lat, lng, n.lat, n.lng); lat = n.lat; lng = n.lng; }
+      km += distanzaKm(lat, lng, origine.lat, origine.lng);
+      if (km < migliore.km - 1e-9) migliore = { ordine, km };
+    }
+  };
+  prova(0, []);
   return migliore;
 }
 
@@ -80,58 +83,67 @@ export function urlGoogleMaps(origine: Posizione, tappe: Negozio[]): string {
 }
 
 // sono Mr. Wolf: risolvo problemi
-function valutaInsieme(
-  insieme: Negozio[], articoli: ArticoloPercorso[], prezzi: TabellaPrezzi, origine: Posizione
-): PianoSpesa | null {
-  const perNegozio = new Map<string, Tappa>();
-  insieme.forEach(n => perNegozio.set(n.id, { negozio: n, articoli: [], spesa: 0 }));
-  const mancanti: ArticoloPercorso[] = [];
-  let spesa = 0;
+/** Prezzo più alto trovato per ogni articolo: è quanto si conta, per prudenza, se in un negozio manca. */
+export function prezziMassimi(articoli: ArticoloPercorso[], prezzi: TabellaPrezzi): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const a of articoli) {
+    const v = Object.values(prezzi[a.id] || {}).filter(x => x > 0);
+    if (v.length) out[a.id] = Math.max(...v);
+  }
+  return out;
+}
 
+/** Un articolo mancante andrà comprato comunque altrove: vale il suo prezzo più alto, più 1 €. */
+export function costoMancante(a: ArticoloPercorso, massimi: Record<string, number>): number {
+  return (massimi[a.id] ?? 5) * a.confezioni + 1;
+}
+
+interface Scelta {
+  insegne: string[];
+  dove: (string | null)[]; // per ogni articolo, l'insegna in cui costa meno (null = manca)
+  trovati: number;
+  punteggio: number;       // spesa + valore degli articoli mancanti
+}
+
+function valuta(
+  insegne: string[], articoli: ArticoloPercorso[], prezzi: TabellaPrezzi, massimi: Record<string, number>, distanza: Map<string, number>
+): Scelta | null {
+  const usate = new Set<string>();
+  const dove: (string | null)[] = [];
+  let trovati = 0, punteggio = 0;
   for (const art of articoli) {
-    let migliore: { negozio: Negozio; prezzo: number } | null = null;
-    for (const n of insieme) {
-      const pz = prezzi[art.id]?.[n.insegna];
+    let scelta: string | null = null, prezzo = Infinity;
+    for (const i of insegne) {
+      const pz = prezzi[art.id]?.[i];
       if (pz == null || !(pz > 0)) continue;
       // a parità di prezzo meglio il negozio più vicino
-      if (!migliore || pz < migliore.prezzo - 0.001 || (Math.abs(pz - migliore.prezzo) <= 0.001 && n.distanza < migliore.negozio.distanza)) {
-        migliore = { negozio: n, prezzo: pz };
-      }
+      if (pz < prezzo - 0.001 || (Math.abs(pz - prezzo) <= 0.001 && distanza.get(i)! < distanza.get(scelta!)!)) { scelta = i; prezzo = pz; }
     }
-    if (!migliore) { mancanti.push(art); continue; }
-    const costo = migliore.prezzo * art.confezioni;
-    const tappa = perNegozio.get(migliore.negozio.id)!;
-    tappa.articoli.push({ articolo: art, prezzoUnitario: migliore.prezzo, costo });
-    tappa.spesa += costo;
-    spesa += costo;
+    dove.push(scelta);
+    if (scelta) { usate.add(scelta); trovati++; punteggio += prezzo * art.confezioni; }
+    else punteggio += costoMancante(art, massimi);
   }
-
   // un negozio dove non si compra nulla non va visitato: l'insieme più piccolo lo coprirà
-  if (Array.from(perNegozio.values()).some(t => t.articoli.length === 0)) return null;
+  return usate.size < insegne.length ? null : { insegne, dove, trovati, punteggio };
+}
 
-  const { ordine, km } = giroMigliore(origine, insieme);
+function componiPiano(s: Scelta, articoli: ArticoloPercorso[], prezzi: TabellaPrezzi, sedi: Map<string, Negozio[]>, origine: Posizione): PianoSpesa {
+  const { ordine, km } = giroMigliore(origine, s.insegne.map(i => sedi.get(i)!));
+  const tappe = ordine.map((negozio): Tappa => {
+    const presi = articoli.filter((_, n) => s.dove[n] === negozio.insegna).map(articolo => {
+      const prezzoUnitario = prezzi[articolo.id][negozio.insegna];
+      return { articolo, prezzoUnitario, costo: prezzoUnitario * articolo.confezioni };
+    });
+    return { negozio, articoli: presi, spesa: presi.reduce((t, x) => t + x.costo, 0) };
+  });
   return {
-    tappe: ordine.map(n => perNegozio.get(n.id)!),
-    spesa: Math.round(spesa * 100) / 100,
+    tappe,
+    spesa: Math.round(tappe.reduce((t, x) => t + x.spesa, 0) * 100) / 100,
     km: Math.round(km * 10) / 10,
-    trovati: articoli.length - mancanti.length,
-    mancanti,
+    trovati: s.trovati,
+    mancanti: articoli.filter((_, n) => !s.dove[n]),
     urlMappe: urlGoogleMaps(origine, ordine)
   };
-}
-
-// Un articolo mancante vale come il suo prezzo più alto trovato altrove (andrà comprato comunque),
-// più 1 €: così si preferisce trovare tutto.
-function punteggio(p: PianoSpesa, penalitaMancanti: Record<string, number>): number {
-  return p.spesa + p.mancanti.reduce((s, a) => s + (penalitaMancanti[a.id] ?? 5) * a.confezioni + 1, 0);
-}
-
-// prima chi trova più articoli, poi chi spende meno (spesa + penalità), a parità chi fa meno km
-function meglio(a: PianoSpesa, b: PianoSpesa | null, penalita: Record<string, number>): boolean {
-  if (!b) return true;
-  if (a.trovati !== b.trovati) return a.trovati > b.trovati;
-  const diff = punteggio(a, penalita) - punteggio(b, penalita);
-  return Math.abs(diff) < 0.005 ? a.km < b.km : diff < 0;
 }
 
 export interface RisultatoPercorso {
@@ -142,54 +154,45 @@ export interface RisultatoPercorso {
 export function ottimizzaPercorso(
   articoli: ArticoloPercorso[], negozi: Negozio[], prezzi: TabellaPrezzi, origine: Posizione, opz: OpzioniPercorso
 ): RisultatoPercorso {
-  const maxCandidati = opz.maxCandidati ?? 14;
+  const massimi = prezziMassimi(articoli, prezzi);
 
-  // penalità per articolo mancante = prezzo più alto noto
-  const penalita: Record<string, number> = {};
-  for (const a of articoli) {
-    const v = Object.values(prezzi[a.id] || {}).filter(x => x > 0);
-    if (v.length) penalita[a.id] = Math.max(...v);
+  // si ragiona per insegna (i prezzi valgono per insegna) e si considerano tutte quelle con almeno un prezzo:
+  // scartarne qualcuna può far perdere il prezzo più basso. Di ognuna contano le 3 sedi più vicine.
+  const sedi = new Map<string, Negozio[]>();
+  for (const n of [...negozi].sort((a, b) => a.distanza - b.distanza)) {
+    if (!articoli.some(a => (prezzi[a.id]?.[n.insegna] ?? 0) > 0)) continue;
+    const s = sedi.get(n.insegna);
+    if (!s) sedi.set(n.insegna, [n]);
+    else if (s.length < 3) s.push(n);
   }
+  const insegne = [...sedi.keys()];
+  const distanza = new Map(insegne.map(i => [i, sedi.get(i)![0].distanza]));
 
-  // candidati: negozi con almeno un prezzo; per ogni insegna i 2 punti vendita più vicini
-  const contaPerInsegna = new Map<string, number>();
-  const candidati = negozi
-    .filter(n => articoli.some(a => (prezzi[a.id]?.[n.insegna] ?? 0) > 0))
-    .sort((a, b) => a.distanza - b.distanza)
-    .filter(n => {
-      const c = contaPerInsegna.get(n.insegna) || 0;
-      contaPerInsegna.set(n.insegna, c + 1);
-      return c < 2;
-    })
-    .map(n => ({ n, copre: articoli.filter(a => (prezzi[a.id]?.[n.insegna] ?? 0) > 0).length }))
-    .sort((a, b) => b.copre - a.copre || a.n.distanza - b.n.distanza)
-    .slice(0, maxCandidati)
-    .map(x => x.n);
-
-  const perNumeroNegozi: PianoSpesa[] = [];
-  let migliore: PianoSpesa | null = null;
   const minK = Math.max(1, opz.minNegozi ?? 1);
-  const maxK = Math.max(1, Math.min(4, opz.maxNegozi, candidati.length));
+  const maxK = Math.max(1, Math.min(4, opz.maxNegozi, insegne.length));
+  const migliori: { scelta: Scelta; piano: PianoSpesa }[] = [];
 
   for (let k = 1; k <= maxK; k++) {
-    let miglioreK: PianoSpesa | null = null;
-    for (const insieme of combinazioni(candidati, k)) {
-      // due punti vendita della stessa insegna nello stesso giro non servono
-      if (new Set(insieme.map(n => n.insegna)).size < insieme.length) continue;
-      const piano = valutaInsieme(insieme, articoli, prezzi, origine);
-      if (!piano) continue;
-      if (meglio(piano, miglioreK, penalita)) miglioreK = piano;
+    // prima chi trova più articoli, poi chi spende meno; i km si calcolano solo per i pari merito
+    let pari: Scelta[] = [];
+    for (const insieme of combinazioni(insegne, k)) {
+      const s = valuta(insieme, articoli, prezzi, massimi, distanza);
+      if (!s || !s.trovati) continue;
+      const m = pari[0];
+      const diff = !m ? -1 : s.trovati !== m.trovati ? m.trovati - s.trovati : s.punteggio - m.punteggio;
+      if (Math.abs(diff) < 0.005) pari.push(s);
+      else if (diff < 0) pari = [s];
     }
-    if (miglioreK) perNumeroNegozi.push(miglioreK);
+    const piani = pari.slice(0, 50).map(scelta => ({ scelta, piano: componiPiano(scelta, articoli, prezzi, sedi, origine) }));
+    if (piani.length) migliori.push(piani.reduce((a, b) => (b.piano.km < a.piano.km ? b : a)));
   }
-  // il migliore tra i giri con almeno minK negozi; se non ce ne sono (un negozio ha già i prezzi più bassi
-  // di tutto) il migliore in assoluto
-  const ammessi = perNumeroNegozi.filter(p => p.tappe.length >= minK);
-  // mai rinunciare a degli articoli solo per arrivare al numero minimo di tappe
-  const massimo = Math.max(0, ...perNumeroNegozi.map(p => p.trovati));
-  const completi = ammessi.filter(p => p.trovati === massimo);
-  for (const p of (completi.length ? completi : perNumeroNegozi)) {
-    if (meglio(p, migliore, penalita)) migliore = p;
-  }
-  return { migliore, perNumeroNegozi };
+
+  // il migliore tra i giri con almeno minK negozi, ma senza mai rinunciare a degli articoli per arrivarci;
+  // se non ce ne sono (un negozio ha già i prezzi più bassi di tutto) il migliore in assoluto
+  const massimo = Math.max(0, ...migliori.map(m => m.scelta.trovati));
+  const completi = migliori.filter(m => m.scelta.trovati === massimo);
+  const ammessi = completi.filter(m => m.piano.tappe.length >= minK);
+  const scelto = (ammessi.length ? ammessi : completi).reduce<(typeof migliori)[0] | null>(
+    (a, b) => (!a || b.scelta.punteggio < a.scelta.punteggio - 0.005 ? b : a), null); // a pari spesa meno tappe
+  return { migliore: scelto?.piano ?? null, perNumeroNegozi: migliori.map(m => m.piano) };
 }
