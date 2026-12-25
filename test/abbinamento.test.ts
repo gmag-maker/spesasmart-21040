@@ -18,6 +18,11 @@ const trova = (richiesta: string, nome: string) =>
 test('prodotti diversi non si abbinano', () => {
   for (const [richiesta, nome] of [
     ['Pane', 'Panettone classico'],
+    ['Assorbenti', 'SANDWICHES ASSORTITI, 250 g'],
+    ['Assorbenti', 'CARAMELLE GOMMOSE assortite'],
+    ['Zucchine', 'COCA-COLA Zero Zuccheri PET 2 x 1,5 L'],
+    ['Stracchino', 'STRACCETI DI PETTO DI POLLO'],
+    ['Tè', 'Te senza zucchero al limone'],
     ['Pane', 'PANEANGELI "Lievito Pane degli Angeli" Vaniglinato per Dolci 10 x 16 g'],
     ['Pane', 'DISCHETTI DI PANE per tartine'],
     ['Uova', 'UOVA DI LOMPO'],
@@ -62,4 +67,12 @@ test('elenco predefinito: Unes è a Fagnano Olona', () => {
   assert.equal(unes.comune, 'Fagnano Olona');
   assert.ok(unes.distanza > 10);
   assert.equal(riconosciInsegna('Carfour Market')?.insegna, 'Carrefour Market');
+});
+
+test('nomi diversi dello stesso prodotto', () => {
+  for (const [richiesta, nome] of [
+    ['Pancarrè', 'Mulino Bianco Pan Carrè Pane Ideale per Toast'], ['Pancarrè', 'Pane bauletto bianco'],
+    ['Pane in cassetta', 'Pane bauletto bianco'], ['Bagnoschiuma', 'Bagnodoccia fresco'],
+    ['Zucchine', 'ZUCCHINE VERDI'], ['Tè', 'TWININGS Tè English Breakfast 25 filtri']
+  ]) assert.equal(trova(richiesta, nome), nome, `${richiesta} / ${nome}`);
 });

@@ -62,7 +62,9 @@ const SINONIMI: Array<[RegExp, string]> = [
   [/\bacqua nat\w*/g, 'acqua naturale'],
   [/\bcaffe\b/g, 'caffe'],
   [/\bbisc\b/g, 'biscotti'],
-  [/\bspagh\w*/g, 'spaghetti']
+  [/\bspagh\w*/g, 'spaghetti'],
+  [/\bpane? carre\b|\bpane? bauletto\b|\bpane in cassetta\b/g, 'pancarre pane'],
+  [/\bbagnodoccia\b/g, 'bagnoschiuma']
 ];
 
 // sono Mr. Wolf: risolvo problemi
@@ -88,7 +90,10 @@ function stessaParola(a: string, b: string): boolean {
   if (a === b) return true;
   const corta = Math.min(a.length, b.length);
   if (corta <= 5) return corta >= 4 && a.length === b.length && a.slice(0, -1) === b.slice(0, -1) && /[aeiou]{2}/.test(a.slice(-1) + b.slice(-1));
-  return a.slice(0, 5) === b.slice(0, 5);
+  // "biscotti"/"biscotto", "pomodori"/"pomodorini", ma non "assorbenti"/"assortiti"
+  let uguali = 0;
+  while (uguali < corta && a[uguali] === b[uguali]) uguali++;
+  return uguali >= Math.max(5, corta - 2);
 }
 
 function tokenCorrisponde(t: string, lista: string[]): boolean {
@@ -170,13 +175,15 @@ const ALTRO_PRODOTTO = [
   'grigliat', 'affumicat', 'precott', 'pronto', 'pronta', 'condit', 'marinat', 'surgel', 'liofilizz',
   'formaggi', 'formaggio', 'burro', 'panna', 'mascarpone', 'ricotta', 'stracchino', 'caffe', 'cacao', 'te ',
   'bevanda', 'drink', 'frullat', 'succo', 'shampoo', 'bagnoschiuma', 'sapone', 'detersiv', 'cibo', 'crocchin',
-  'gatto', 'gatti', 'cane ', 'cani ', 'baby', 'neonat', 'proseguimento', 'nidina', 'lattant', 'omogeneizz',
+  'caramell', 'sandwich', 'gatto', 'gatti', 'cane ', 'cani ', 'baby', 'neonat', 'proseguimento', 'nidina', 'lattant', 'omogeneizz',
   'lompo', 'pate ', 'vitel', 'panciott', 'panzerott', 'panettone', 'pandoro', 'colomba', 'tazzin', 'bicchier', 'porcellana', 'decongelat', 'micellar', 'demineralizz', 'ossigenat', 'senza lattosio', 'zymil', 'polvere', 'condensat'
 ];
 
 function altroProdotto(richiesta: string, nome: string): boolean {
   const r = ` ${normalizza(richiesta)} `;
   const n = ` ${normalizza(nome)} `;
+  // "tè" da solo è quello in bustine o foglie, non la bevanda in bottiglia
+  if (/^ te $/.test(r) && (parseFormato(nome)?.dim === 'ml' || /\s(pesca|limone|fredd\w*|zucchero)\s/.test(n))) return true;
   // "fresco" richiesto: niente UHT o lunga conservazione
   if (/\sfresc[oa]\s/.test(r) && /\suht\s|lunga conservazione|\sa lunga\s/.test(n)) return true;
   return ALTRO_PRODOTTO.some(p => {
@@ -202,7 +209,7 @@ export function trovaNelCatalogo(art: ArticoloRichiesto, insegna: string, catalo
     const testo = `${p.nome.replace(/\([^)]*\)/g, ' ')} ${p.marca || ''}`;
     let punteggio = somiglianza(art.prodotto, testo);
     if (punteggio < 0.55) continue;
-    if (altroProdotto(art.prodotto, p.nome)) continue;
+    if (altroProdotto(art.prodotto, `${p.nome} ${p.formato || ''}`)) continue;
     if (!eSoggetto(art.prodotto, p.nome.replace(/\([^)]*\)/g, ' '))) continue;
 
     let marcaDiversa = false;

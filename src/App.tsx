@@ -51,7 +51,7 @@ import {
   caricaPosizioneNegozi,
   ETICHETTA_CATEGORIA
 } from './posizione';
-import { ottimizzaPercorso, type TabellaPrezzi } from './percorso';
+import { costoMancante, ottimizzaPercorso, prezziMassimi, type TabellaPrezzi } from './percorso';
 import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
 import { leggiLavagna } from './lavagna';
 import { articoliDaDettatura } from './dettatura';
@@ -996,6 +996,18 @@ export default function App() {
     }, 200);
   };
 
+  // prezzo per confezione di ogni articolo in ogni insegna (offerta se c'è): la stessa tabella
+  // serve sia alla classifica del negozio unico sia al giro in 2 o 3 negozi
+  const tabellaPrezzi = useMemo(() => {
+    const prezzi: TabellaPrezzi = {};
+    (confronti || []).forEach(c => {
+      if (!c.articolo_id || c.disponibile === false || !(c.prezzo_standard > 0)) return;
+      const p = c.prezzo_offerta != null ? c.prezzo_offerta : c.prezzo_standard;
+      (prezzi[c.articolo_id] ||= {})[c.insegna] = p;
+    });
+    return prezzi;
+  }, [confronti]);
+
   // Compute Classifica Unico Supermercato
   const classificaUnico = useMemo(() => {
     if (!confronti) return [];
@@ -1071,37 +1083,29 @@ export default function App() {
     const tutti = Object.values(mapInsegna);
     const list = [...tutti.filter(item => item.trovati > 0), ...tutti.filter(item => item.trovati === 0)];
 
+    const massimi = prezziMassimi(articoli, tabellaPrezzi);
+    const mancante = (insegna: string) => articoli.reduce((s, a) =>
+      s + ((tabellaPrezzi[a.id]?.[insegna] ?? 0) > 0 ? 0 : costoMancante(a, massimi)), 0);
     list.sort((a, b) => {
       if (a.trovati === 0 && b.trovati > 0) return 1;
       if (b.trovati === 0 && a.trovati > 0) return -1;
       if (a.trovati !== b.trovati) return b.trovati - a.trovati;
 
-      // 3% tie-break rule
-      const diff = Math.abs(a.totale - b.totale);
-      const minTot = Math.min(a.totale, b.totale);
-      if (minTot > 0 && (diff / minTot) <= 0.03) {
-        if (a.prezziRilevati !== b.prezziRilevati) {
-          return b.prezziRilevati - a.prezziRilevati;
-        }
-      }
-      return a.totale - b.totale;
+      // stesso criterio del giro: chi non ha un articolo caro non deve sembrare più conveniente;
+      // a parità di spesa vince il più vicino
+      const diff = (a.totale + mancante(a.insegna)) - (b.totale + mancante(b.insegna));
+      return Math.abs(diff) < 0.005 ? a.distanza - b.distanza : diff;
     });
 
     return list;
-  }, [confronti, articoli]);
+  }, [confronti, tabellaPrezzi, articoli]);
 
-  // Giro spesa ottimale: quali negozi, in che ordine, cosa comprare dove (spesa + costo spostamenti)
+  // Giro spesa ottimale: quali negozi, in che ordine, cosa comprare dove (conta solo la spesa)
   const percorso = useMemo(() => {
     if (!confronti || articoli.length === 0) return null;
-    const prezzi: TabellaPrezzi = {};
-    confronti.forEach(c => {
-      if (!c.articolo_id || c.disponibile === false || !(c.prezzo_standard > 0)) return;
-      const p = c.prezzo_offerta != null ? c.prezzo_offerta : c.prezzo_standard;
-      (prezzi[c.articolo_id] ||= {})[c.insegna] = p;
-    });
     // migliore combinazione tra 2 o 3 negozi (il negozio unico resta come riferimento)
-    return ottimizzaPercorso(articoli, negozi, prezzi, posizione, { maxNegozi: 3, minNegozi: 2 });
-  }, [confronti, articoli, negozi, posizione]);
+    return ottimizzaPercorso(articoli, negozi, tabellaPrezzi, posizione, { maxNegozi: 3, minNegozi: 2 });
+  }, [confronti, tabellaPrezzi, articoli, negozi, posizione]);
   // giro mostrato nella checklist: il migliore, oppure quello toccato nella tabella
   const [giroScelto, setGiroScelto] = useState<number | null>(null);
   useEffect(() => { setGiroScelto(null); }, [percorso]);
