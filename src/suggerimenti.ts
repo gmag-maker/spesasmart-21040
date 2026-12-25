@@ -43,7 +43,12 @@ export const COMUNI = [
   'Carta igienica', 'Carta da cucina', 'Tovaglioli di carta', 'Fazzoletti', 'Detersivo lavatrice', 'Ammorbidente',
   'Detersivo piatti', 'Pastiglie lavastoviglie', 'Sgrassatore', 'Candeggina', 'Sacchi spazzatura', 'Pellicola trasparente',
   'Carta alluminio', 'Shampoo', 'Bagnoschiuma', 'Sapone liquido mani', 'Dentifricio', 'Spazzolino', 'Deodorante',
-  'Assorbenti', 'Pannolini', 'Salviette umidificate', 'Cibo per gatti', 'Cibo per cani', 'Lettiera'
+  'Assorbenti', 'Pannolini', 'Salviette umidificate', 'Cibo per gatti', 'Cibo per cani', 'Lettiera',
+  'Pancarrè', 'Formaggio', 'Aceto', 'Acqua', 'Latte', 'Pasta', 'Olio', 'Sale', 'Caffè', 'Pollo', 'Piadine',
+  'Focaccia', 'Lievito', 'Cioccolato', 'Maionese', 'Ketchup', 'Senape', 'Olive', 'Capperi', 'Pepe', 'Dado', 'Tisane',
+  'Prezzemolo', 'Basilico', 'Sedano', 'Zucca', 'Cavolfiore', 'Radicchio', 'Cetrioli', 'Avocado', 'Ananas', 'Mandarini',
+  'Pesche', 'Albicocche', 'Melone', 'Anguria', 'Noci', 'Mandorle', 'Spugne', 'Rasoi', 'Lampadine', 'Colla', 'Lamponi', 'Mirtilli',
+  'Cavolo', 'Verza', 'Porri', 'Fave', 'Orzo', 'Farro', 'Polenta', 'Zenzero', 'Origano', 'Salvia', 'Candele'
 ];
 
 // ---------- pulizia dei nomi del catalogo ----------

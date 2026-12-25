@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { decodifica, rettangoloMinimo, ruota, trovaRiquadri, unisciPezzi, type Pezzo } from '../src/lettoreMano';
 import CARATTERI from '../src/caratteri.json';
 
-const pezzo = (testo: string, cx: number, cy: number, w = 100, h = 40): Pezzo => ({ testo, cx, cy, w, h, a: 0, fiducia: 90 });
+const pezzo = (testo: string, cx: number, cy: number, w = 100, h = 40): Pezzo => ({ testo, cx, cy, w, h, a: 0, fiducia: 90, corrette: [] });
 
 test('la decodifica toglie i ripetuti ma tiene le doppie', () => {
   const passi = ['p', 'p', '', 'a', 'l', '', 'l', 'a'].map(c => CARATTERI.indexOf(c));

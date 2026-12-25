@@ -49,3 +49,22 @@ test('le correzioni non toccano ciò che è scritto bene', () => {
   assert.deepEqual(leggi('sale 1 kg'), [['sale', 1, '1 kg']]);
   assert.deepEqual(leggi('farina 00'), [['farina 00', 1, null]]);
 });
+
+const elenco = (...righe: string[]) => estraiListaDaRighe(righe.map(testo => ({ testo, fiducia: 90 })), COMUNI).map(a => a.prodotto.toLowerCase());
+
+test('più prodotti per riga separati da trattini', () => {
+  assert.deepEqual(elenco('PANE-PANCARRE-BURRO', 'Formaggio - Aceto', 'CAFFE-- CARTA IGIENICA', "ASSORBENT'I TE'"),
+    ['pane', 'pancarrè', 'burro', 'formaggio', 'aceto', 'caffè', 'carta igienica', 'assorbenti', 'tè']);
+  assert.deepEqual(elenco('latte 2 l - uova 6 - pane'), ['latte', 'uova', 'pane']);
+});
+
+test('ultima lettera sbagliata in un prodotto di più parole', () => {
+  assert.deepEqual(elenco('CARTA IGIENICO'), ['carta igienica']);
+});
+
+test('trattini che non separano', () => {
+  assert.deepEqual(elenco('- latte semi-scremato'), ['latte semi scremato']);
+  assert.deepEqual(elenco('-pane'), ['pane']);
+  assert.deepEqual(elenco('yogurt fragole'), ['yogurt fragole']);
+  assert.deepEqual(elenco("tonno all'olio d'oliva"), ["tonno all'olio di oliva"]);
+});

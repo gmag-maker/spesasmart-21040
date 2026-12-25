@@ -7,6 +7,7 @@ import { normalizza } from './catalogo';
 export interface RigaLavagna {
   testo: string;
   fiducia: number; // 0-100
+  corrette?: string[]; // parole riconosciute per somiglianza con un prodotto: da ricontrollare
 }
 
 export interface ArticoloLavagna {
@@ -68,6 +69,8 @@ const cifra = (c: string) => ({ z: '2', b: '6', '@': '6' } as Record<string, str
 function correggiSegni(testo: string): string {
   const t = testo
     .replace(/(?<=[a-zà-ÿ])\+(?=[a-zà-ÿ+])/gi, 't') // la doppia t tagliata in un colpo solo
+    // apostrofo di troppo dentro una parola ("assorbent'i"), non "d'oliva" o "dell'orto"
+    .replace(/([a-zà-ÿ]+)['’](?=[a-zà-ÿ])/gi, (tutto, prima) => /^(?:[ld]|un|all|dell|nell|sull|dall|quell)$/i.test(prima) ? tutto : prima)
     .replace(/(?<![\wà-ÿ])0(?=[a-zà-ÿ]{3})/gi, 'o') // "0lio"
     .replace(/([x×]\s?|\buov[ao]\s+)([bz@])(?![\wà-ÿ])/gi, (_, p, c) => p + cifra(c)) // "xb" per "x6"
     .replace(/@/g, '6')
@@ -81,6 +84,19 @@ function correggiSegni(testo: string): string {
     ? t.replace(/(?:(?<=\s)([1-9zIl|])|\s*(\/))\s*[1lI|](?=\s*$)/i, (_, n, u) => ` ${cifra(n ?? u)} l`)
       .replace(/(?<![\d,.x×])([1-9])\s*[1|I](?![^\s])/, '$1 l')
     : t;
+}
+
+/** "PANE - PANCARRÈ-BURRO" → tre prodotti; "semi-scremato" e il trattino d'elenco all'inizio non dividono. */
+function dividiTrattini(testo: string): string[] {
+  return testo.replace(/^\s*[-–—]+/, '')
+    .split(/\s+[-–—]+\s*|[-–—]{2,}\s*|(?<!(?:^|[^a-zà-ÿ])(?:semi|anti|multi|extra|coca|pre|bio|pan|[a-z]))[-–—]+(?=\s*[a-zà-ÿ]{2})/i)
+    .filter(p => p.trim());
+}
+
+/** "assorbenti tè" → due prodotti, solo se ogni parola è da sola un prodotto intero. */
+function dividiSingoli(testo: string, singoli: Set<string>): string[] {
+  const parole = testo.trim().split(/\s+/);
+  return parole.length > 1 && parole.every(p => singoli.has(grafia(p))) ? parole : [testo];
 }
 
 export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[]): ArticoloLavagna[] {
@@ -102,10 +118,15 @@ export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[])
 
   const out: ArticoloLavagna[] = [];
   const visti = new Set<string>();
-  for (const { testo, fiducia } of righe) {
+  const intere = new Map(prodottiNoti.filter(p => p.includes(' ')).map(p => [grafia(p), p.toLowerCase()]));
+  // chi separa con i trattini scrive più prodotti per riga: lì vale anche quando un trattino non si legge
+  const singoli = new Set(prodottiNoti.filter(p => !p.includes(' ')).map(grafia));
+  const aTrattini = righe.some(r => dividiTrattini(r.testo).length > 1);
+  for (const { testo, fiducia, corrette } of righe) {
     if (fiducia < FIDUCIA_MINIMA) continue;
     // più prodotti sulla stessa riga; la virgola dei decimali ("1,5 l") non separa
-    for (const pezzo of correggiSegni(testo).split(/[;\n]|,(?!\d)/)) {
+    for (const pezzo of correggiSegni(testo).split(/[;\n]|,(?!\d)/).flatMap(dividiTrattini)
+      .flatMap(p => aTrattini ? dividiSingoli(p, singoli) : [p])) {
       let t = pezzo.replace(/[^A-Za-zÀ-ÿ0-9.,'’×\s]/g, ' ').replace(/\s+/g, ' ').trim();
       let formato: string | null = null;
       let confezioni = 1;
@@ -135,12 +156,13 @@ export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[])
       const lettere = (t.match(/[A-Za-zÀ-ÿ]/g) || []).length;
       if (lettere < 2 || lettere / t.replace(/\s/g, '').length < 0.6 || RE_TITOLO.test(t)) continue;
 
-      let corretto = false;
+      let corretto = !!corrette?.some(c => t.toLowerCase().split(' ').includes(c));
       const parole = t.toLowerCase().split(' ').flatMap(p => {
         const intere = attaccate.get(grafia(p));
         return intere ? intere.split(' ') : [p];
       }).map(p => {
-        const c = correggiParola(p, note);
+        // il lettore della scrittura a mano ha già confrontato i segni con i prodotti: qui basta per tesseract
+        const c = corrette || p.includes("'") ? null : correggiParola(p, note);
         if (c) corretto = true;
         // parola nota scritta con un accento di troppo ("latté"): si usa la forma nota
         if (c) return c;
@@ -151,7 +173,13 @@ export function estraiListaDaRighe(righe: RigaLavagna[], prodottiNoti: string[])
       // sigle e segni sparsi di 2-3 lettere: si tengono solo se sono prodotti veri ("tè", "uva")
       if (lettere < 4 && !riconosciuto) continue;
 
-      const prodotto = parole.join(' ').replace(/^./, c => c.toUpperCase());
+      let nome = parole.join(' ');
+      // "carta igienico" → "carta igienica": quasi uguale a un prodotto di più parole
+      if (parole.length > 1 && nome.length >= 8 && !intere.has(grafia(nome))) {
+        const vicino = [...intere].filter(([g]) => distanza(g, grafia(nome)) === 1);
+        if (vicino.length === 1) { nome = vicino[0][1]; corretto = true; }
+      }
+      const prodotto = nome.replace(/^./, c => c.toUpperCase());
       const chiave = normalizza(prodotto);
       if (visti.has(chiave)) continue;
       visti.add(chiave);
@@ -312,7 +340,10 @@ async function puntiDellaFoto(file: File) {
   }
 }
 
-async function leggiScritturaAMano(file: File, avanza: (testo: string) => void): Promise<RigaLavagna[]> {
+/** Le parole dei prodotti noti, che il lettore cerca nei segni poco chiari. */
+const paroleNote = (prodotti: string[]) => [...new Set(prodotti.flatMap(p => p.toLowerCase().split(/[^a-zà-ÿ]+/)).filter(p => p.length > 3))];
+
+async function leggiScritturaAMano(file: File, prodottiNoti: string[], avanza: (testo: string) => void): Promise<RigaLavagna[]> {
   const foto = await puntiDellaFoto(file);
   avanza(`Preparo il lettore (la prima volta scarica circa ${PESO_MB} MB)…`);
   const base = import.meta.env.BASE_URL;
@@ -335,7 +366,7 @@ async function leggiScritturaAMano(file: File, avanza: (testo: string) => void):
         else if (data.errore) no(new Error(data.errore));
         else { attendi(); avanza(`Leggo la lista… ${Math.round(data.avanza * 100)}%`); }
       };
-      worker.postMessage({ wasm, modelloTrova, modelloLeggi, foto }, [wasm, modelloTrova, modelloLeggi, foto.dati.buffer]);
+      worker.postMessage({ wasm, modelloTrova, modelloLeggi, foto, lessico: paroleNote(prodottiNoti) }, [wasm, modelloTrova, modelloLeggi, foto.dati.buffer]);
     });
   } finally {
     clearTimeout(timer);
@@ -348,7 +379,7 @@ export async function leggiLavagna(
 ): Promise<ArticoloLavagna[]> {
   avanza('Preparo la foto…');
   try {
-    const articoli = estraiListaDaRighe(await leggiScritturaAMano(file, avanza), prodottiNoti);
+    const articoli = estraiListaDaRighe(await leggiScritturaAMano(file, prodottiNoti, avanza), prodottiNoti);
     if (articoli.length) return articoli;
   } catch (e) {
     console.warn('Lettore della scrittura a mano non disponibile, uso tesseract:', e);
