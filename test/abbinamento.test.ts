@@ -20,6 +20,7 @@ test('prodotti diversi non si abbinano', () => {
     ['Pane', 'Panettone classico'],
     ['Latte', 'Confezione latta Gourmet'],
     ['Mele', 'NETTARE MELA E BANANA'],
+    ['Aceto', 'Capperi in aceto'],
     ['Assorbenti', 'SANDWICHES ASSORTITI, 250 g'],
     ['Assorbenti', 'CARAMELLE GOMMOSE assortite'],
     ['Zucchine', 'COCA-COLA Zero Zuccheri PET 2 x 1,5 L'],
