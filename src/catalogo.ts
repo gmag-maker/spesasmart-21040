@@ -379,7 +379,7 @@ export function ripulisci(d: Catalogo, ora = Date.now()): Catalogo {
     if (p.inOfferta && !p.validoFino && giorni > GIORNI_OFFERTA_SENZA_SCADENZA) {
       if (!p.prezzoPieno || p.prezzoPieno < p.prezzo) continue;
       const prezzoUnitario = p.prezzoUnitario ? Math.round(p.prezzoUnitario * (p.prezzoPieno / p.prezzo) * 100) / 100 : null;
-      prodotti.push({ ...p, prezzo: p.prezzoPieno, prezzoPieno: null, inOfferta: false, prezzoUnitario });
+      prodotti.push({ ...p, prezzo: p.prezzoPieno, prezzoPieno: null, inOfferta: false, prezzoUnitario, normale: true });
       continue;
     }
     prodotti.push(p);

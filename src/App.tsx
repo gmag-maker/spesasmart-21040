@@ -60,6 +60,7 @@ import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
 import { leggiLavagna } from './lavagna';
 import { articoliDaDettatura } from './dettatura';
 import PulsanteDettatura from './PulsanteDettatura';
+import { etaPrezzo, linkVerifica, tipoPrezzo } from './freschezza';
 import { controllaConfezioni, leggiPrezzo, modoSalvato, modoSuccessivo, pronuncia, salvaModo, scegliBattuta, zittisci, type ModoBattute, type TipoErrore } from './battute';
 import InstallaApp from './InstallaApp';
 import { indiceCatalogo, cercaSuggerimenti, caricaStorico, ricordaProdotto, marcheNote, COMUNI, type Suggerimento } from './suggerimenti';
@@ -132,6 +133,7 @@ interface ConfrontoPrezzo {
   tipo_prezzo: 'rilevato' | 'stimato';
   url_fonte?: string | null;
   data_offerta?: string | null;
+  rilevato_il?: string | number | null; // quando è stato visto il prezzo
   fonte: string;
   prezzo_confezione?: number;   // prezzo della confezione venduta (alla cassa)
   nota_confezione?: string;     // che cosa si compra davvero, se diverso da quanto confrontato
@@ -227,6 +229,23 @@ const VOLANTINI_UFFICIALI: Record<string, string> = {
 function linkVolantino(insegna: string, comune: string): string {
   return VOLANTINI_UFFICIALI[insegna] ||
     `https://www.google.com/search?q=${encodeURIComponent(`volantino ${insegna} ${comune} offerte valide oggi`)}`;
+}
+
+/** Data del prezzo e collegamento per controllarlo adesso sul sito del negozio. */
+function VerificaPrezzo({ insegna, comune, prodotto, url, quando, tipo }: { insegna: string; comune: string; prodotto: string; url?: string | null; quando?: string | number | null; tipo?: string | null }) {
+  const eta = quando ? etaPrezzo(quando) : null;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-normal">
+      {tipo && <span className="text-slate-700">{tipo}</span>}
+      {eta && <span className={eta.vecchio ? 'bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded font-bold' : 'text-slate-600'}>{eta.vecchio ? '⚠ da controllare: ' : ''}{eta.testo}</span>}
+      <a href={linkVerifica(insegna, prodotto, url, linkVolantino(insegna, comune))} target="_blank" rel="noopener noreferrer"
+        onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
+        aria-label={`Verifica ora il prezzo di ${prodotto} da ${insegna}`}
+        className="inline-flex items-center gap-1 font-bold text-primario underline py-1.5">
+        <ExternalLink className="w-3 h-3" aria-hidden /> Verifica ora
+      </a>
+    </span>
+  );
 }
 
 function isOffertaValidaOggi(validoFino: string | null): boolean {
@@ -989,9 +1008,6 @@ export default function App() {
           // il prezzo manuale prevale se è più recente di quello raccolto dal sito
           if (dalSito && (!entry || entry.timestamp < rilevatoSito)) {
             const p = dalSito.prodotto;
-            const scadenza = p.validoFino
-              ? `offerta fino al ${new Date(p.validoFino).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`
-              : `${p.normale ? 'prezzo normale, visto il' : 'dal sito il'} ${new Date(p.rilevatoIl).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}`;
             newConfronti.push({
               articolo_id: art.id,
               prodotto_richiesto: art.prodotto,
@@ -1012,7 +1028,8 @@ export default function App() {
               unita_misura_unitario: p.unitaPrezzoUnitario || undefined,
               tipo_prezzo: 'rilevato',
               url_fonte: p.url,
-              data_offerta: scadenza,
+              data_offerta: tipoPrezzo(p),
+              rilevato_il: p.rilevatoIl,
               fonte: `Sito ${store.insegna}`
             });
           } else if (entry) {
@@ -1740,17 +1757,22 @@ export default function App() {
 
                                       {(() => {
                                         const ab = abbina(art, store.insegna);
-                                        if (!ab) return null;
+                                        if (!ab) return (
+                                          <div className="text-xs text-slate-700 flex flex-wrap items-center gap-x-2">
+                                            Prezzo non raccolto: guardalo sul sito
+                                            <VerificaPrezzo insegna={store.insegna} comune={store.comune} prodotto={art.prodotto} />
+                                          </div>
+                                        );
                                         const p = ab.prodotto;
                                         return (
                                           <div className="text-xs bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-emerald-900 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                                             <Database className="w-3 h-3 shrink-0" />
                                             <span className="font-semibold truncate max-w-[220px]">{p.nome}</span>
                                             <span className="font-mono font-bold">€ {ab.prezzoConfezione.toFixed(2).replace('.', ',')}</span>
-                                            {p.inOfferta && <span className="bg-amber-100 text-amber-800 px-1.5 rounded font-bold">offerta{p.validoFino ? ` fino al ${new Date(p.validoFino).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' })}` : ''}</span>}
+                                            {p.inOfferta && <span className="bg-amber-100 text-amber-800 px-1.5 rounded font-bold">{tipoPrezzo(p)}</span>}
                                             {ab.marcaDiversa && <span className="text-amber-700">marca diversa</span>}
                                             {ab.riproporzionato && <span className="text-slate-600">ricalcolato sul formato</span>}
-                                            {p.url && <a href={p.url} target="_blank" rel="noopener noreferrer" className="underline">vedi</a>}
+                                            <VerificaPrezzo insegna={store.insegna} comune={store.comune} prodotto={art.prodotto} url={p.url} quando={p.rilevatoIl} tipo={p.inOfferta ? null : tipoPrezzo(p)} />
                                             {entry && entry.timestamp >= new Date(p.rilevatoIl).getTime() && <span className="text-slate-600">(vale il tuo prezzo, più recente)</span>}
                                           </div>
                                         );
@@ -2125,6 +2147,10 @@ export default function App() {
                                       {confrontoDi.get(`${t.negozio.insegna}___${key}`)?.nota_confezione && (
                                         <div className="text-xs font-normal text-slate-600">{confrontoDi.get(`${t.negozio.insegna}___${key}`)!.nota_confezione}</div>
                                       )}
+                                      {(() => {
+                                        const c = confrontoDi.get(`${t.negozio.insegna}___${key}`);
+                                        return c && <VerificaPrezzo insegna={c.insegna} comune={c.comune} prodotto={item.articolo.prodotto} url={c.url_fonte} quando={c.rilevato_il} tipo={c.data_offerta} />;
+                                      })()}
                                     </div>
                                   </div>
                                   <div className="text-right whitespace-nowrap shrink-0 pl-3">
@@ -2201,8 +2227,9 @@ export default function App() {
                               <div className="sm:hidden mt-1 font-mono font-bold text-slate-900">
                                 {c.disponibile !== false && (c.prezzo_offerta ?? c.prezzo_standard) > 0
                                   ? <>€ {(c.prezzo_offerta ?? c.prezzo_standard).toFixed(2)}{c.prezzo_offerta != null && <span className="ml-1 font-sans text-amber-800">offerta</span>}</>
-                                  : <span className="font-sans text-slate-500">Non disponibile</span>}
+                                  : <span className="font-sans text-slate-500">Prezzo non raccolto</span>}
                               </div>
+                              <VerificaPrezzo insegna={c.insegna} comune={c.comune} prodotto={c.prodotto_richiesto} url={c.url_fonte} quando={c.rilevato_il} tipo={c.data_offerta} />
                             </td>
                             <td className="p-3 text-right font-mono font-bold hidden sm:table-cell">
                               {c.disponibile !== false && c.prezzo_offerta !== null && c.prezzo_offerta !== undefined ? (
@@ -2243,13 +2270,10 @@ export default function App() {
                                       Stima
                                     </span>
                                   )}
-                                  {c.data_offerta && (
-                                    <span className="text-xs text-slate-500">{c.data_offerta}</span>
-                                  )}
                                 </div>
                               ) : (
                                 <span className="bg-red-100 text-red-800 px-2 py-0.5 rounded text-xs font-bold">
-                                  Non disponibile
+                                  Prezzo non raccolto
                                 </span>
                               )}
                             </td>
@@ -2381,7 +2405,7 @@ export default function App() {
                       <div key={st.id} className="p-2 bg-white border border-slate-200 rounded-lg flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                         <span className="font-semibold text-slate-800">{st.insegna}</span>
                         <span className={`text-xs font-bold ${isCorso ? 'text-amber-600 animate-pulse' : vecchi ? 'text-amber-700' : hasProd ? 'text-emerald-700' : 'text-red-600'}`}>
-                          {isCorso ? 'in corso…' : hasProd ? `${vecchi ? '⚠ prezzi vecchi:' : '✓'} ${info!.prodotti} prod., ${info!.offerte} off.${dataAgg ? ` (${dataAgg})` : ''}` : `✗ ${motivoErrore}`}
+                          {isCorso ? 'in corso…' : hasProd ? `${vecchi ? '⚠ prezzi vecchi:' : '✓'} ${info!.prodotti} prod., ${info!.offerte} off.${dataAgg ? ` (${dataAgg})` : ''}${stato === 'normali' ? ' · prezzi normali, nessun volantino in corso' : ''}` : `✗ ${motivoErrore}`}
                         </span>
                       </div>
                     );
