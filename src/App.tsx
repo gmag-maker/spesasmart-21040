@@ -737,9 +737,9 @@ export default function App() {
 
   const condividiLista = async () => {
     const link = Condivisa.linkCondivisione(codiceLista);
-    const testo = 'Apri la nostra lista della spesa comune su SpesaSmart:';
+    const testo = 'Apri la nostra lista della spesa comune su Ersilia Smart:';
     try {
-      if (navigator.share) { await navigator.share({ title: 'SpesaSmart', text: testo, url: link }); return; }
+      if (navigator.share) { await navigator.share({ title: 'Ersilia Smart', text: testo, url: link }); return; }
     } catch { /* annullato */ }
     window.open(`https://wa.me/?text=${encodeURIComponent(`${testo} ${link}`)}`, '_blank', 'noopener');
   };
@@ -1203,7 +1203,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
-    link.setAttribute('download', `SpesaSmart_21040_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Ersilia_Smart_${new Date().toISOString().slice(0, 10)}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1221,7 +1221,7 @@ export default function App() {
             <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Logo MG" width={48} height={48} className="w-12 h-12 shrink-0 drop-shadow" />
             <div>
               <h1 className="text-lg font-bold tracking-tight flex items-center gap-1.5">
-                SpesaSmart
+                Ersilia Smart
               </h1>
               <p className="text-xs text-emerald-100 flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-amber-300" /> {posizione.etichetta} · raggio {raggioKm} km
@@ -2624,7 +2624,7 @@ export default function App() {
       {/* Footer info */}
       <footer className="text-center text-xs text-slate-500 mt-12 py-4">
         <img src={`${import.meta.env.BASE_URL}logo.png`} alt="Logo MG" width={40} height={40} className="w-10 h-10 mx-auto mb-2 opacity-90" />
-        <p className="font-semibold text-slate-600">SpesaSmart © MG</p>
+        <p className="font-semibold text-slate-600">Ersilia Smart © MG</p>
         <p>Negozi da OpenStreetMap (© contributori OSM) • Prezzi dai siti delle insegne e inserimento manuale</p>
       </footer>
     </div>

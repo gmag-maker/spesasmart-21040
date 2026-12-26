@@ -44,7 +44,7 @@ function protezioneMG(): Plugin {
           for (const pos of [...scelti].sort((a, b) => b - a)) {
             codice = codice.slice(0, pos) + `/* ${FRASE} */` + codice.slice(pos);
           }
-          file.code = `/*! ${FRASE} — SpesaSmart © MG */\n` + codice;
+          file.code = `/*! ${FRASE} — Ersilia Smart © MG */\n` + codice;
           file.map = null;
         } else if (file.fileName.endsWith('.css')) {
           const css = String(file.source);
@@ -53,7 +53,7 @@ function protezioneMG(): Plugin {
           for (let i = 0; i < css.length; i++) if (css[i] === '}' && Math.random() < 0.02) chiusure.push(i + 1);
           let out = css;
           for (const pos of chiusure.slice(0, 8).sort((a, b) => b - a)) out = out.slice(0, pos) + `/* ${FRASE} */` + out.slice(pos);
-          file.source = `/*! ${FRASE} — SpesaSmart © MG */\n` + out;
+          file.source = `/*! ${FRASE} — Ersilia Smart © MG */\n` + out;
         }
       }
     },
@@ -66,7 +66,7 @@ function protezioneMG(): Plugin {
         const i = 1 + Math.floor(Math.random() * (righe.length - 1));
         if (/^\s*<(meta|title|link)\b/.test(righe[i] || '')) righe.splice(i, 0, `    <!-- ${FRASE} -->`);
       }
-      return html.slice(0, iTesta) + `\n    <!-- ${FRASE} — SpesaSmart © MG -->` + righe.join('\n') + html.slice(iFine);
+      return html.slice(0, iTesta) + `\n    <!-- ${FRASE} — Ersilia Smart © MG -->` + righe.join('\n') + html.slice(iFine);
     }
   };
 }

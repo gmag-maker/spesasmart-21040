@@ -1,4 +1,4 @@
-"""Registra le battute di src/battute.ts con una voce neurale italiana (Kokoro, voce im_nicola),
+"""Registra le battute di src/battute.ts con una voce neurale italiana (Kokoro, voce if_sara),
 precedute da un fischio di richiamo. Gira solo sul computer: l'app usa gli MP3 già pronti.
 
   npx tsx strumenti/elenca_battute.ts > battute.json
@@ -12,7 +12,7 @@ from kokoro_onnx import Kokoro
 
 SR = 24000
 # pronunce che il fonetizzatore sbaglia
-CORREZIONI = {'kapˈita': 'kˈapita', 'volˈɛva': 'volˈeva', 'fˈaːi': 'fˈaj'}
+CORREZIONI = {'aʃʊɡˈatɪ': 'aʃˈuɡatɪ', 'kapˈita': 'kˈapita', 'volˈɛva': 'volˈeva', 'fˈaːi': 'fˈaj'}
 # (inizio Hz, fine Hz, secondi, pausa dopo)
 FISCHI = [
     [(1500, 2500, .16, .07), (2500, 2050, .26, .28)],
@@ -44,5 +44,5 @@ k = Kokoro(str(modelli / 'kokoro-v1.0.onnx'), str(modelli / 'voices-v1.0.bin'))
 for i, (nome, testo) in enumerate(elenco):
     fonemi = k.tokenizer.phonemize(testo, 'it')
     for a, b in CORREZIONI.items(): fonemi = fonemi.replace(a, b)
-    voce, _ = k.create(fonemi, voice='im_nicola', speed=1.05, is_phonemes=True)
+    voce, _ = k.create(fonemi, voice='if_sara', speed=1.0, is_phonemes=True)
     salva(np.concatenate([fischio(FISCHI[i % 3]), voce / np.abs(voce).max() * .85, np.zeros(SR // 10)]), uscita / f'{nome}.mp3')
