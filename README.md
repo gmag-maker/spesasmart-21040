@@ -1,4 +1,4 @@
-# SpesaSmart
+# Ersilia Smart
 
 Confronta i prezzi di supermercati, ipermercati, discount e negozi casa e cura della persona
 vicini a te, e calcola il giro spesa più conveniente. Gratis, senza chiavi a pagamento.

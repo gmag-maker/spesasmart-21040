@@ -1,5 +1,5 @@
 {
-  "name": "SpesaSmart 21040",
+  "name": "Ersilia Smart",
   "description": "Confronta i prezzi dei supermercati a 10 km da Gornate Olona e scansiona la lista della spesa con IA",
   "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

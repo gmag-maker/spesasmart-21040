@@ -1,6 +1,6 @@
 {
-  "name": "SpesaSmart",
-  "short_name": "SpesaSmart",
+  "name": "Ersilia Smart",
+  "short_name": "Ersilia Smart",
   "description": "Confronta i prezzi dei negozi vicini e organizza il giro spesa",
   "start_url": "./",
   "display": "standalone",

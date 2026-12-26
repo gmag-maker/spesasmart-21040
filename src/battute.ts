@@ -1,4 +1,4 @@
-// Battute in stile romagnolo quando chi usa l'app sbaglia qualcosa: testi originali, fischio e voce
+// Battute dell'Ersilia, bagnina romagnola, quando chi usa l'app sbaglia qualcosa: testi originali, fischio e voce
 // già registrati in public/battute (strumenti/registra_battute.py), nessuna chiamata API. Se la
 // registrazione manca o non è raggiungibile parla la voce del telefono. Solo per errori dell'utente, mai per guasti o rete.
 
@@ -7,49 +7,49 @@ export type ModoBattute = 'audio' | 'testo' | 'spente';
 
 export const BATTUTE: Record<TipoErrore, string[]> = {
   vuota: [
-    'Oh, ma qui non c\'è scritto niente! Cosa compriamo, l\'aria di Gornate?',
-    'Lista vuota, frigo vuoto… poi a cena si mangia la tovaglia, eh!',
+    'Sono l\'Ersilia! Qui non c\'è scritto niente: cosa compriamo, l\'aria di Gornate?',
+    'Lista vuota, frigo vuoto… poi a cena vi mangiate la tovaglia, e io non la lavo!',
     'Bella leggera questa spesa! Le borse tornano a casa da sole.',
-    'Va mo là, almeno una piadina scrivila! Se no cosa confronto, i carrelli?',
-    'Al supermercato a mani vuote ci va solo chi vuole stare al fresco d\'agosto!'
+    'Va mo là, almeno una piadina scrivila! Se no cosa confronto, gli ombrelloni?',
+    'Burdèl, qui è tutto deserto! Neanche la mia spiaggia a novembre.'
   ],
   sconosciuto: [
-    'Mo cos\'è sta roba? Mia nonna in dispensa aveva di tutto, ma questo mai!',
-    'L\'ho cercato dappertutto, anche dietro i pelati. Niente, burdèl!',
+    'Mo cos\'è sta roba? Sono trent\'anni che faccio la bagnina, e questa a riva non è mai arrivata!',
+    'L\'ho cercato dappertutto, anche sotto i lettini. Niente, burdèl!',
     'Questo o l\'hai inventato tu, o lo vendono solo su Marte. In offerta, però!',
-    'Se lo chiedo al banco gastronomia, mi fanno sedere e mi portano dell\'acqua.',
-    'Oh, le dita hanno fatto festa sulla tastiera, eh? Riscrivi con calma!'
+    'Sorbole! Se lo chiedo al banco gastronomia, mi fanno sedere all\'ombra e mi portano dell\'acqua.',
+    'Oh, hai scritto con le dita piene di crema solare? Asciugati e riprova!'
   ],
   quantita: [
     'E allora cosa lo compri a fare? Per guardarlo sullo scaffale?',
-    'Di questo passo il carrello lo riportiamo indietro più leggero di prima!',
-    'Mezza roba, niente roba… Oh, il cassiere mica fa le divisioni!',
-    'Va mo là, almeno uno mettilo, che porta bene!'
+    'Senza quantità cosa ti porto, un vagone, patacca?',
+    'Mezza roba, niente roba… Io i bagnanti mica li salvo a metà!',
+    'Va mo là, almeno uno mettilo, che l\'Ersilia è contenta!'
   ],
   troppo: [
-    'Ma chi viene a cena, tutta la Romagna?',
+    'Ma chi viene a cena, tutta la Romagna? Potevi dirmelo, che mi mettevo in ghingheri!',
     'Oh, stai facendo la spesa o apri un ristorante a Rimini?',
-    'Con questi numeri non ti serve il carrello, ti serve il trattore!',
-    'Va mo là, rifai i conti! Neanche alla sagra del paese.',
-    'La matematica è come la sfoglia: se sbagli la dose, viene un disastro!'
+    'Con questi numeri non ti serve il carrello, ti serve il pedalò a rimorchio!',
+    'Va mo là, rifai i conti! Neanche a Ferragosto, in prima fila.',
+    'La matematica è come la sfoglia: se sbagli la dose, ti tocca il mattarello. E ce l\'ho in mano io!'
   ],
   prezzo: [
     'Mo che prezzo è? Neanche al mercato, dopo due ore di trattativa!',
-    'Se passa questo prezzo, la cassiera chiama il direttore. E il direttore chiama il prete!',
+    'Se passa questo prezzo, la cassiera chiama il direttore. E il direttore chiama me, col salvagente!',
     'Con questo scontrino ci facciamo un quadro, altro che spesa!',
-    'Oh, gli euro si scrivono coi numeri! Le poesie dopo, col caffè.'
+    'Oh, gli euro si scrivono coi numeri! Le poesie me le dedichi dopo, al tramonto.'
   ],
   doppio: [
     'Oh, questo l\'hai già messo! Fai la scorta per il letargo?',
     'Due volte? E che è, la spesa con l\'eco?',
-    'L\'hai già scritto, burdèl! La memoria la compriamo in che reparto?',
+    'L\'hai già scritto, burdèl! Troppo sole in testa: mettiti il cappello!',
     'Ancora questo? Allora è amore, invitalo a cena!'
   ],
   generico: [
-    'Va mo là, che sbaglia anche il prete a dir messa!',
-    'Tranquillo, ho visto di peggio: uno voleva la piadina senza glutine, senza farina e senza piadina!',
+    'Tranquillo, ti ha visto solo l\'Ersilia. E l\'Ersilia lo racconta a tutta la spiaggia!',
+    'Ho visto di peggio: uno voleva la piadina senza glutine, senza farina e senza piadina!',
     'Niente paura: si respira, si mangia una piada e si riprova.',
-    'Oh, capita! L\'importante è non sbagliare il vino.'
+    'Fermo lì, che fischio! Stai andando al largo: torna a riva e riscrivi.'
   ]
 };
 
