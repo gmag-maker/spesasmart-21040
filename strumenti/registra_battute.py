@@ -12,7 +12,9 @@ from kokoro_onnx import Kokoro
 
 SR = 24000
 # pronunce che il fonetizzatore sbaglia
-CORREZIONI = {'aʃʊɡˈatɪ': 'aʃˈuɡatɪ', 'kapˈita': 'kˈapita', 'volˈɛva': 'volˈeva', 'fˈaːi': 'fˈaj'}
+CORREZIONI = {'aʃʊɡˈatɪ': 'aʃˈuɡatɪ', 'kapˈita': 'kˈapita', 'volˈɛva': 'volˈeva', 'fˈaːi': 'fˈaj', 'dˈaːi': 'dˈaj',
+              # dialetto romagnolo: gh'è, pataca
+              'dʒˌiˈakːa': 'ɡˈɛ', 'pˈataka': 'patˈaka', 'bˈɛvɪ': 'bˈevɪ'}
 # (inizio Hz, fine Hz, secondi, pausa dopo)
 FISCHI = [
     [(1500, 2500, .16, .07), (2500, 2050, .26, .28)],
@@ -39,9 +41,13 @@ def salva(audio, dove):
 
 elenco, modelli, uscita = json.load(open(sys.argv[1], encoding='utf-8')), pathlib.Path(sys.argv[2]), pathlib.Path(sys.argv[3])
 uscita.mkdir(parents=True, exist_ok=True)
-for v in uscita.glob('*.mp3'): v.unlink()
+# si registrano solo le battute nuove; quelle tolte dall'elenco si cancellano (per rifarne una, eliminare il suo MP3)
+nomi = {nome for nome, _ in elenco}
+for v in uscita.glob('*.mp3'):
+    if v.stem not in nomi: v.unlink()
 k = Kokoro(str(modelli / 'kokoro-v1.0.onnx'), str(modelli / 'voices-v1.0.bin'))
 for i, (nome, testo) in enumerate(elenco):
+    if (uscita / f'{nome}.mp3').exists(): continue
     fonemi = k.tokenizer.phonemize(testo, 'it')
     for a, b in CORREZIONI.items(): fonemi = fonemi.replace(a, b)
     voce, _ = k.create(fonemi, voice='if_sara', speed=1.0, is_phonemes=True)

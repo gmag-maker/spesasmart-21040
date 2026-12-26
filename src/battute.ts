@@ -11,45 +11,85 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Lista vuota, frigo vuoto… poi a cena vi mangiate la tovaglia, e io non la lavo!',
     'Bella leggera questa spesa! Le borse tornano a casa da sole.',
     'Va mo là, almeno una piadina scrivila! Se no cosa confronto, gli ombrelloni?',
-    'Burdèl, qui è tutto deserto! Neanche la mia spiaggia a novembre.'
+    'Burdèl, qui è tutto deserto! Neanche la mia spiaggia a novembre.',
+    'Mo an gh\'è gnint! Cosa vuoi comprare, burdèl, l\'aria di mare?',
+    'Oh, svegliati! La lista è vuota: gnint da scrivere, gnint da mangiare!',
+    'Mo dai, burdèl! Io ho il fischietto pronto e tu non hai scritto gnint!',
+    'Sorbole, che lista! Bianca come un turista il primo giorno di mare!',
+    'Mo cosa fai, digiuni? Scrivi due cosine, va là, che ti vedo sciupato!'
   ],
   sconosciuto: [
     'Mo cos\'è sta roba? Sono trent\'anni che faccio la bagnina, e questa a riva non è mai arrivata!',
     'L\'ho cercato dappertutto, anche sotto i lettini. Niente, burdèl!',
     'Questo o l\'hai inventato tu, o lo vendono solo su Marte. In offerta, però!',
     'Sorbole! Se lo chiedo al banco gastronomia, mi fanno sedere all\'ombra e mi portano dell\'acqua.',
-    'Oh, hai scritto con le dita piene di crema solare? Asciugati e riprova!'
+    'Oh, hai scritto con le dita piene di crema solare? Asciugati e riprova!',
+    'An ò gnint, burdèl! Prova a scriverlo meglio, va là!',
+    'Mo sa vut? Io questa roba non l\'ho mai vista, neanche in fondo al mare!',
+    'Mo cus\'èl? L\'ho chiesto anche alla mia nonna, e lei sa tutto di tutti!',
+    'Boh! Questo non lo conosce nessuno, neanche il bagnino del bagno accanto!',
+    'Oh, burdèl, parla come mangi! Scrivi pane, latte, piadina: roba così!',
+    'Mo che nome è? Sembra un ombrellone svedese da montare!'
   ],
   quantita: [
     'E allora cosa lo compri a fare? Per guardarlo sullo scaffale?',
     'Senza quantità cosa ti porto, un vagone, patacca?',
     'Mezza roba, niente roba… Io i bagnanti mica li salvo a metà!',
-    'Va mo là, almeno uno mettilo, che l\'Ersilia è contenta!'
+    'Va mo là, almeno uno mettilo, che l\'Ersilia è contenta!',
+    'Zero? Mo va là, pataca! Con zero ci fai la dieta, mica la spesa!',
+    'Mo quanti ne vuoi? Scrivi un numero intero, che a tirare a indovinare io non son buona!',
+    'Mo va là, burdèl! Neanche il mare fa le onde a metà!',
+    'Oh, pataca! Quel numero lì non esiste neanche alla tombola di Ferragosto!',
+    'Dimmi quanti: uno, due, tre? Non è mica un esame, va là!',
+    'Gnint quantità, gnint spesa! Da uno in su, che partiamo!'
   ],
   troppo: [
     'Ma chi viene a cena, tutta la Romagna? Potevi dirmelo, che mi mettevo in ghingheri!',
     'Oh, stai facendo la spesa o apri un ristorante a Rimini?',
     'Con questi numeri non ti serve il carrello, ti serve il pedalò a rimorchio!',
     'Va mo là, rifai i conti! Neanche a Ferragosto, in prima fila.',
-    'La matematica è come la sfoglia: se sbagli la dose, ti tocca il mattarello. E ce l\'ho in mano io!'
+    'La matematica è come la sfoglia: se sbagli la dose, ti tocca il mattarello. E ce l\'ho in mano io!',
+    'Oh, burdèl! Con tutta sta roba ci mangia la riviera, da Cattolica a Cervia!',
+    'Mo sit mat? Per portarla a casa ti ci vuole la motonave!',
+    'Sorbole! Qui non serve la borsa, serve il camion di mio cugino!',
+    'Mo dove la metti tutta sta roba? In cabina non ci sta, te lo dico io!',
+    'Oh, pataca! Hai la mano pesante, o ti si è incantato il dito?',
+    'Con una spesa così, burdèl, il supermercato ti intitola una corsia!'
   ],
   prezzo: [
     'Mo che prezzo è? Neanche al mercato, dopo due ore di trattativa!',
     'Se passa questo prezzo, la cassiera chiama il direttore. E il direttore chiama me, col salvagente!',
     'Con questo scontrino ci facciamo un quadro, altro che spesa!',
-    'Oh, gli euro si scrivono coi numeri! Le poesie me le dedichi dopo, al tramonto.'
+    'Oh, gli euro si scrivono coi numeri! Le poesie me le dedichi dopo, al tramonto.',
+    'Mo va là, pataca! A sto prezzo compri tutto il bagno, ombrelloni compresi!',
+    'Mo sa dit? Questo prezzo non sta in piedi neanche col bastone!',
+    'Mo chi te l\'ha detto, sto prezzo? Il gabbiano?',
+    'Sorbole! A questo prezzo voglio anche il caffè e due chiacchiere!',
+    'Oh, burdèl! Il prezzo mettilo giusto, che l\'Ersilia ha l\'occhio di falco!',
+    'Mo va là! Un prezzo così non l\'ho visto neanche quando c\'era la lira!'
   ],
   doppio: [
     'Oh, questo l\'hai già messo! Fai la scorta per il letargo?',
     'Due volte? E che è, la spesa con l\'eco?',
     'L\'hai già scritto, burdèl! Troppo sole in testa: mettiti il cappello!',
-    'Ancora questo? Allora è amore, invitalo a cena!'
+    'Ancora questo? Allora è amore, invitalo a cena!',
+    'Oh, pataca! C\'è già in lista, non sono mica sorda!',
+    'Mo ancora? L\'ho segnato prima, burdèl: l\'Ersilia non si scorda gnint!',
+    'Mo l\'hai già detto! Fai come mio zio, che racconta sempre la stessa barzelletta!',
+    'Oh, burdèl, ci vedi doppio? Vieni all\'ombra e bevi un po\' d\'acqua!',
+    'Questo c\'è già, pataca! Uno basta, che poi scade!'
   ],
   generico: [
     'Tranquillo, ti ha visto solo l\'Ersilia. E l\'Ersilia lo racconta a tutta la spiaggia!',
     'Ho visto di peggio: uno voleva la piadina senza glutine, senza farina e senza piadina!',
     'Niente paura: si respira, si mangia una piada e si riprova.',
-    'Fermo lì, che fischio! Stai andando al largo: torna a riva e riscrivi.'
+    'Fermo lì, che fischio! Stai andando al largo: torna a riva e riscrivi.',
+    'Una patachèda ogni tanto va bene, ma tu hai fatto l\'abbonamento!',
+    'Mo va là, pataca! Dai, che ti voglio bene lo stesso. Riprova!',
+    'Oh, burdèl! Non fare quella faccia: sbaglia anche il prete a dir messa!',
+    'Sorbole, che tuffo! Di pancia, però. Dai, risali e riprova!',
+    'Mo cosa combini? Ti lascio solo un minuto e mi fai un pataccone!',
+    'Va là, va là! L\'Ersilia ha ripescato di peggio, e senza salvagente!'
   ]
 };
 
