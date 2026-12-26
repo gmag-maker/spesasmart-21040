@@ -1,5 +1,6 @@
-// Battute in stile romagnolo quando chi usa l'app sbaglia qualcosa: testi originali, voce del
-// telefono (speechSynthesis), nessuna chiamata API. Solo per errori dell'utente, mai per guasti o rete.
+// Battute in stile romagnolo quando chi usa l'app sbaglia qualcosa: testi originali, fischio e voce
+// già registrati in public/battute (strumenti/registra_battute.py), nessuna chiamata API. Se la
+// registrazione manca o non è raggiungibile parla la voce del telefono. Solo per errori dell'utente, mai per guasti o rete.
 
 export type TipoErrore = 'vuota' | 'sconosciuto' | 'quantita' | 'troppo' | 'prezzo' | 'doppio' | 'generico';
 export type ModoBattute = 'audio' | 'testo' | 'spente';
@@ -51,6 +52,13 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Oh, capita! L\'importante è non sbagliare il vino.'
   ]
 };
+
+/** Nome della registrazione: cambia se cambia il testo, così voce e scritta restano uguali. */
+export function nomeAudio(testo: string): string {
+  let h = 5381;
+  for (const c of testo) h = (Math.imul(h, 33) ^ c.codePointAt(0)!) >>> 0;
+  return h.toString(36);
+}
 
 export const PAUSA_AUDIO_MS = 8000;
 
@@ -108,7 +116,12 @@ const sintesi = (): SpeechSynthesis | null =>
 // le voci si caricano in ritardo: chiederle subito le fa trovare pronte
 try { sintesi()?.getVoices(); } catch { /* senza voce resta il testo */ }
 
+let lettore: HTMLAudioElement | null = null;
+let turno = 0; // una registrazione fermata non deve far partire la voce di riserva
+
 export function zittisci() {
+  turno++;
+  try { lettore?.pause(); } catch { /* già fermo */ }
   try { sintesi()?.cancel(); } catch { /* già zitto */ }
 }
 
@@ -121,23 +134,36 @@ export function microfonoInAscolto(attivo: boolean) {
 export const puoParlare = (modo: ModoBattute, ora: number, ultima: number, inAscolto: boolean) =>
   modo === 'audio' && !inAscolto && ora - ultima >= PAUSA_AUDIO_MS;
 
-/** Legge la battuta ad alta voce; se non si può, resta solo il testo. */
-export function pronuncia(testo: string, modo: ModoBattute): boolean {
+/** Voce del telefono, solo di riserva. */
+function voceTelefono(testo: string) {
   const s = sintesi();
-  if (!s || !puoParlare(modo, Date.now(), ultimaVoce, microfono)) return false;
+  if (!s) return;
   try {
     const voci = s.getVoices();
     const italiane = voci.filter(v => /^it\b/i.test(v.lang.replace('_', '-')));
-    if (voci.length && !italiane.length) return false;
+    if (voci.length && !italiane.length) return;
     const u = new SpeechSynthesisUtterance(testo);
     u.lang = 'it-IT';
     const voce = italiane.find(v => v.localService) || italiane[0];
     if (voce) u.voice = voce;
     u.rate = 1.1;
-    u.pitch = 1.1;
-    s.cancel();
     s.speak(u);
-    ultimaVoce = Date.now();
-    return true;
-  } catch { return false; }
+  } catch { /* resta il testo */ }
+}
+
+/** Fischio e battuta ad alta voce; se non si può, resta solo il testo. */
+export function pronuncia(testo: string, modo: ModoBattute): boolean {
+  if (typeof Audio === 'undefined' || !puoParlare(modo, Date.now(), ultimaVoce, microfono)) return false;
+  zittisci();
+  ultimaVoce = Date.now();
+  const mio = turno;
+  const riserva = () => { if (mio === turno) { turno++; voceTelefono(testo); } };
+  try {
+    // sempre lo stesso lettore: su iPhone, sbloccato da un tocco, resta sbloccato
+    lettore ??= new Audio();
+    lettore.onerror = riserva;
+    lettore.src = `${import.meta.env.BASE_URL}battute/${nomeAudio(testo)}.mp3`;
+    lettore.play().catch(riserva);
+  } catch { riserva(); }
+  return true;
 }
