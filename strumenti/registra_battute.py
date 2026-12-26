@@ -14,7 +14,7 @@ SR = 24000
 # pronunce che il fonetizzatore sbaglia
 CORREZIONI = {'aʃʊɡˈatɪ': 'aʃˈuɡatɪ', 'kapˈita': 'kˈapita', 'volˈɛva': 'volˈeva', 'fˈaːi': 'fˈaj', 'dˈaːi': 'dˈaj',
               # dialetto romagnolo: gh'è, pataca
-              'dʒˌiˈakːa': 'ɡˈɛ', 'pˈataka': 'patˈaka', 'bˈɛvɪ': 'bˈevɪ'}
+              'dʒˌiˈakːa': 'ɡˈɛ', 'pˈataka': 'patˈaka', 'bˈɛvɪ': 'bˈevɪ', 'bˈota': 'bˈɔta'}
 # (inizio Hz, fine Hz, secondi, pausa dopo)
 FISCHI = [
     [(1500, 2500, .16, .07), (2500, 2050, .26, .28)],

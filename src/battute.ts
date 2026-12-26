@@ -16,7 +16,9 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Oh, svegliati! La lista è vuota: gnint da scrivere, gnint da mangiare!',
     'Mo dai, burdèl! Io ho il fischietto pronto e tu non hai scritto gnint!',
     'Sorbole, che lista! Bianca come un turista il primo giorno di mare!',
-    'Mo cosa fai, digiuni? Scrivi due cosine, va là, che ti vedo sciupato!'
+    'Mo cosa fai, digiuni? Scrivi due cosine, va là, che ti vedo sciupato!',
+    'Oh, burdèl! A panza pina us rasona mei: e tu qui non hai messo gnint!',
+    'Mo sa vut? Se non scrivi, io non indovino! Bota sò qualcosa, dai!'
   ],
   sconosciuto: [
     'Mo cos\'è sta roba? Sono trent\'anni che faccio la bagnina, e questa a riva non è mai arrivata!',
@@ -29,7 +31,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Mo cus\'èl? L\'ho chiesto anche alla mia nonna, e lei sa tutto di tutti!',
     'Boh! Questo non lo conosce nessuno, neanche il bagnino del bagno accanto!',
     'Oh, burdèl, parla come mangi! Scrivi pane, latte, piadina: roba così!',
-    'Mo che nome è? Sembra un ombrellone svedese da montare!'
+    'Mo che nome è? Sembra un ombrellone svedese da montare!',
+    'Oci, burdèl! Questa parola qui non la capisce neanche la mia nonna!'
   ],
   quantita: [
     'E allora cosa lo compri a fare? Per guardarlo sullo scaffale?',
@@ -41,7 +44,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Mo va là, burdèl! Neanche il mare fa le onde a metà!',
     'Oh, pataca! Quel numero lì non esiste neanche alla tombola di Ferragosto!',
     'Dimmi quanti: uno, due, tre? Non è mica un esame, va là!',
-    'Gnint quantità, gnint spesa! Da uno in su, che partiamo!'
+    'Gnint quantità, gnint spesa! Da uno in su, che partiamo!',
+    'Bota sò un numero, dai! Uno, due, quel che vuoi, ma intero!'
   ],
   troppo: [
     'Ma chi viene a cena, tutta la Romagna? Potevi dirmelo, che mi mettevo in ghingheri!',
@@ -54,7 +58,9 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Sorbole! Qui non serve la borsa, serve il camion di mio cugino!',
     'Mo dove la metti tutta sta roba? In cabina non ci sta, te lo dico io!',
     'Oh, pataca! Hai la mano pesante, o ti si è incantato il dito?',
-    'Con una spesa così, burdèl, il supermercato ti intitola una corsia!'
+    'Con una spesa così, burdèl, il supermercato ti intitola una corsia!',
+    'Oci, burdèl! Va bene che a panza pina us rasona mei, ma qui si scoppia!',
+    'Mo a vut nenca il resto del negozio? Lascia qualcosa agli altri!'
   ],
   prezzo: [
     'Mo che prezzo è? Neanche al mercato, dopo due ore di trattativa!',
@@ -66,7 +72,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Mo chi te l\'ha detto, sto prezzo? Il gabbiano?',
     'Sorbole! A questo prezzo voglio anche il caffè e due chiacchiere!',
     'Oh, burdèl! Il prezzo mettilo giusto, che l\'Ersilia ha l\'occhio di falco!',
-    'Mo va là! Un prezzo così non l\'ho visto neanche quando c\'era la lira!'
+    'Mo va là! Un prezzo così non l\'ho visto neanche quando c\'era la lira!',
+    'Oci al prezzo, burdèl! Se è giusto quello, offro io la piadina a tutti!'
   ],
   doppio: [
     'Oh, questo l\'hai già messo! Fai la scorta per il letargo?',
@@ -77,7 +84,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Mo ancora? L\'ho segnato prima, burdèl: l\'Ersilia non si scorda gnint!',
     'Mo l\'hai già detto! Fai come mio zio, che racconta sempre la stessa barzelletta!',
     'Oh, burdèl, ci vedi doppio? Vieni all\'ombra e bevi un po\' d\'acqua!',
-    'Questo c\'è già, pataca! Uno basta, che poi scade!'
+    'Questo c\'è già, pataca! Uno basta, che poi scade!',
+    'Mo a vut nenca il terzo? Questo in lista c\'è già!'
   ],
   generico: [
     'Tranquillo, ti ha visto solo l\'Ersilia. E l\'Ersilia lo racconta a tutta la spiaggia!',
@@ -89,7 +97,9 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Oh, burdèl! Non fare quella faccia: sbaglia anche il prete a dir messa!',
     'Sorbole, che tuffo! Di pancia, però. Dai, risali e riprova!',
     'Mo cosa combini? Ti lascio solo un minuto e mi fai un pataccone!',
-    'Va là, va là! L\'Ersilia ha ripescato di peggio, e senza salvagente!'
+    'Va là, va là! L\'Ersilia ha ripescato di peggio, e senza salvagente!',
+    'L\'acqua la fa mèl, e il vino fa cantè! Tu cosa hai bevuto, burdèl?',
+    'Oci, che sbagli! Mangia qualcosa: a panza pina us rasona mei!'
   ]
 };
 
