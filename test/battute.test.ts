@@ -1,6 +1,7 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATTUTE, PAUSA_AUDIO_MS, controllaConfezioni, leggiPrezzo, modoSalvato, modoSuccessivo, pronuncia, puoParlare, scegliBattuta, type TipoErrore } from '../src/battute';
+import { BATTUTE, PAUSA_AUDIO_MS, controllaConfezioni, leggiPrezzo, modoSalvato, modoSuccessivo, nomeAudio, pronuncia, puoParlare, scegliBattuta, type TipoErrore } from '../src/battute';
 
 test('almeno quattro battute diverse per ogni errore', () => {
   for (const elenco of Object.values(BATTUTE)) assert.ok(new Set(elenco).size >= 4);
@@ -47,4 +48,10 @@ test('lettura del prezzo', () => {
   assert.equal(leggiPrezzo('1,29'), 1.29);
   assert.equal(leggiPrezzo('€ 2.5'), 2.5);
   for (const t of ['abc', '-3', '0', '1,2,3', '12abc', '5000', '']) assert.equal(leggiPrezzo(t), null);
+});
+
+test('ogni battuta ha la sua registrazione', () => {
+  const testi = Object.values(BATTUTE).flat();
+  assert.equal(new Set(testi.map(nomeAudio)).size, testi.length);
+  for (const b of testi) assert.ok(fs.existsSync(`public/battute/${nomeAudio(b)}.mp3`), `manca l'audio di: ${b}`);
 });
