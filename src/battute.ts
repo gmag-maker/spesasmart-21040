@@ -1,0 +1,143 @@
+// Battute in stile romagnolo quando chi usa l'app sbaglia qualcosa: testi originali, voce del
+// telefono (speechSynthesis), nessuna chiamata API. Solo per errori dell'utente, mai per guasti o rete.
+
+export type TipoErrore = 'vuota' | 'sconosciuto' | 'quantita' | 'troppo' | 'prezzo' | 'doppio' | 'generico';
+export type ModoBattute = 'audio' | 'testo' | 'spente';
+
+export const BATTUTE: Record<TipoErrore, string[]> = {
+  vuota: [
+    'Oh, ma qui non c\'è scritto niente! Cosa compriamo, l\'aria di Gornate?',
+    'Lista vuota, frigo vuoto… poi a cena si mangia la tovaglia, eh!',
+    'Bella leggera questa spesa! Le borse tornano a casa da sole.',
+    'Va mo là, almeno una piadina scrivila! Se no cosa confronto, i carrelli?',
+    'Al supermercato a mani vuote ci va solo chi vuole stare al fresco d\'agosto!'
+  ],
+  sconosciuto: [
+    'Mo cos\'è sta roba? Mia nonna in dispensa aveva di tutto, ma questo mai!',
+    'L\'ho cercato dappertutto, anche dietro i pelati. Niente, burdèl!',
+    'Questo o l\'hai inventato tu, o lo vendono solo su Marte. In offerta, però!',
+    'Se lo chiedo al banco gastronomia, mi fanno sedere e mi portano dell\'acqua.',
+    'Oh, le dita hanno fatto festa sulla tastiera, eh? Riscrivi con calma!'
+  ],
+  quantita: [
+    'E allora cosa lo compri a fare? Per guardarlo sullo scaffale?',
+    'Di questo passo il carrello lo riportiamo indietro più leggero di prima!',
+    'Mezza roba, niente roba… Oh, il cassiere mica fa le divisioni!',
+    'Va mo là, almeno uno mettilo, che porta bene!'
+  ],
+  troppo: [
+    'Ma chi viene a cena, tutta la Romagna?',
+    'Oh, stai facendo la spesa o apri un ristorante a Rimini?',
+    'Con questi numeri non ti serve il carrello, ti serve il trattore!',
+    'Va mo là, rifai i conti! Neanche alla sagra del paese.',
+    'La matematica è come la sfoglia: se sbagli la dose, viene un disastro!'
+  ],
+  prezzo: [
+    'Mo che prezzo è? Neanche al mercato, dopo due ore di trattativa!',
+    'Se passa questo prezzo, la cassiera chiama il direttore. E il direttore chiama il prete!',
+    'Con questo scontrino ci facciamo un quadro, altro che spesa!',
+    'Oh, gli euro si scrivono coi numeri! Le poesie dopo, col caffè.'
+  ],
+  doppio: [
+    'Oh, questo l\'hai già messo! Fai la scorta per il letargo?',
+    'Due volte? E che è, la spesa con l\'eco?',
+    'L\'hai già scritto, burdèl! La memoria la compriamo in che reparto?',
+    'Ancora questo? Allora è amore, invitalo a cena!'
+  ],
+  generico: [
+    'Va mo là, che sbaglia anche il prete a dir messa!',
+    'Tranquillo, ho visto di peggio: uno voleva la piadina senza glutine, senza farina e senza piadina!',
+    'Niente paura: si respira, si mangia una piada e si riprova.',
+    'Oh, capita! L\'importante è non sbagliare il vino.'
+  ]
+};
+
+export const PAUSA_AUDIO_MS = 8000;
+
+const ultime = new Map<TipoErrore, string>();
+
+/** Una battuta a caso, mai la stessa due volte di seguito. */
+export function scegliBattuta(tipo: TipoErrore, caso: () => number = Math.random): string {
+  const scelte = BATTUTE[tipo].filter(b => b !== ultime.get(tipo));
+  const b = scelte[Math.min(scelte.length - 1, Math.floor(caso() * scelte.length))];
+  ultime.set(tipo, b);
+  return b;
+}
+
+// ---------- controlli su quello che scrive l'utente ----------
+
+/** Messaggio se le confezioni non sono valide (blocca = non si aggiunge) o sono sospette. */
+export function controllaConfezioni(n: number): { messaggio: string; blocca: boolean } | null {
+  if (!Number.isInteger(n) || n < 1) return { messaggio: 'Quantità non valida: scrivi un numero intero da 1 in su.', blocca: true };
+  if (n > 99) return { messaggio: `Hai scritto ${n} confezioni: se è un errore, elimina l'articolo e riscrivilo.`, blocca: false };
+  return null;
+}
+
+/** Prezzo scritto a mano ("1,29", "€ 1.29"); null se non è un prezzo credibile. */
+export function leggiPrezzo(testo: string): number | null {
+  const t = testo.replace(/€/g, '').trim().replace(',', '.');
+  if (!/^(?:\d+\.?\d*|\.\d+)$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 && n < 1000 ? n : null;
+}
+
+// ---------- voce ----------
+
+const CHIAVE_MODO = 'spesasmart_battute';
+const MODI: ModoBattute[] = ['audio', 'testo', 'spente'];
+
+export function modoSalvato(): ModoBattute {
+  try {
+    const m = localStorage.getItem(CHIAVE_MODO) as ModoBattute;
+    return MODI.includes(m) ? m : 'audio';
+  } catch { return 'audio'; }
+}
+
+export function salvaModo(m: ModoBattute) {
+  try { localStorage.setItem(CHIAVE_MODO, m); } catch { /* vale fino alla chiusura */ }
+}
+
+export const modoSuccessivo = (m: ModoBattute): ModoBattute => MODI[(MODI.indexOf(m) + 1) % MODI.length];
+
+let ultimaVoce = -Infinity;
+let microfono = false;
+
+const sintesi = (): SpeechSynthesis | null =>
+  typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window ? window.speechSynthesis : null;
+
+// le voci si caricano in ritardo: chiederle subito le fa trovare pronte
+try { sintesi()?.getVoices(); } catch { /* senza voce resta il testo */ }
+
+export function zittisci() {
+  try { sintesi()?.cancel(); } catch { /* già zitto */ }
+}
+
+/** Mentre si detta l'app sta zitta, altrimenti il microfono ascolterebbe la battuta. */
+export function microfonoInAscolto(attivo: boolean) {
+  microfono = attivo;
+  if (attivo) zittisci();
+}
+
+export const puoParlare = (modo: ModoBattute, ora: number, ultima: number, inAscolto: boolean) =>
+  modo === 'audio' && !inAscolto && ora - ultima >= PAUSA_AUDIO_MS;
+
+/** Legge la battuta ad alta voce; se non si può, resta solo il testo. */
+export function pronuncia(testo: string, modo: ModoBattute): boolean {
+  const s = sintesi();
+  if (!s || !puoParlare(modo, Date.now(), ultimaVoce, microfono)) return false;
+  try {
+    const voci = s.getVoices();
+    const italiane = voci.filter(v => /^it\b/i.test(v.lang.replace('_', '-')));
+    if (voci.length && !italiane.length) return false;
+    const u = new SpeechSynthesisUtterance(testo);
+    u.lang = 'it-IT';
+    const voce = italiane.find(v => v.localService) || italiane[0];
+    if (voce) u.voice = voce;
+    u.rate = 1.1;
+    u.pitch = 1.1;
+    s.cancel();
+    s.speak(u);
+    ultimaVoce = Date.now();
+    return true;
+  } catch { return false; }
+}

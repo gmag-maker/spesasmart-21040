@@ -35,7 +35,11 @@ import {
   Moon,
   Sun,
   Clock,
-  Tag
+  Tag,
+  Volume2,
+  VolumeX,
+  MessageCircle,
+  X
 } from 'lucide-react';
 import * as Condivisa from './condivisa';
 import {
@@ -56,6 +60,7 @@ import { caricaPrezziOcr, salvaPrezziOcr } from './ocr';
 import { leggiLavagna } from './lavagna';
 import { articoliDaDettatura } from './dettatura';
 import PulsanteDettatura from './PulsanteDettatura';
+import { controllaConfezioni, leggiPrezzo, modoSalvato, modoSuccessivo, pronuncia, salvaModo, scegliBattuta, zittisci, type ModoBattute, type TipoErrore } from './battute';
 import InstallaApp from './InstallaApp';
 import { indiceCatalogo, cercaSuggerimenti, caricaStorico, ricordaProdotto, marcheNote, COMUNI, type Suggerimento } from './suggerimenti';
 import type { ProdottoCatalogo } from './catalogo';
@@ -528,6 +533,55 @@ export default function App() {
 
   const prodottoInputRef = useRef<HTMLInputElement>(null);
 
+  // ---- errori di chi scrive: messaggio chiaro e, sotto, una battuta romagnola ----
+  const [modoBattute, setModoBattute] = useState<ModoBattute>(() => modoSalvato());
+  const [avviso, setAvviso] = useState<{ tipo: TipoErrore; messaggio: string; battuta: string } | null>(null);
+  const avvisoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { avvisoRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [avviso]);
+  const segnala = (tipo: TipoErrore, messaggio: string) => {
+    const battuta = modoBattute === 'spente' ? '' : scegliBattuta(tipo);
+    setAvviso({ tipo, messaggio, battuta });
+    if (battuta) pronuncia(battuta, modoBattute);
+  };
+  const cambiaModoBattute = () => {
+    const m = modoSuccessivo(modoBattute);
+    setModoBattute(m);
+    salvaModo(m);
+    if (m !== 'audio') zittisci();
+    if (m === 'spente') setAvviso(a => a && { ...a, battuta: '' });
+  };
+
+  // resta finché non si chiude o si aggiunge un articolo corretto
+  const riquadroAvviso = avviso && (
+    <div ref={avvisoRef} className="scroll-mt-24 scroll-mb-4 bg-white border-2 border-red-600 rounded-2xl p-3 flex items-start gap-3">
+      <AlertCircle className="w-5 h-5 mt-0.5 shrink-0 text-red-600" aria-hidden />
+      <div className="flex-1 min-w-0 break-words">
+        <p role="alert" className="text-sm font-bold text-red-800">{avviso.messaggio}</p>
+        {avviso.battuta && <p className="text-xs text-slate-700 italic mt-1">{avviso.battuta}</p>}
+      </div>
+      <button type="button" onClick={() => { setAvviso(null); zittisci(); }} aria-label="Chiudi l'avviso"
+        className="w-11 h-11 -m-1 shrink-0 flex items-center justify-center text-slate-600 rounded-xl hover:bg-slate-100">
+        <X className="w-5 h-5" aria-hidden />
+      </button>
+    </div>
+  );
+
+  /** Segnala quantità sospette, prodotti mai visti o già in lista: l'articolo si aggiunge lo stesso. */
+  const controllaAggiunti = (nuovi: Articolo[]) => {
+    const uguale = (a: Articolo, b: Articolo) =>
+      [a.prodotto, a.brand_preferito, a.formato].map(x => (x || '').toLowerCase().trim()).join('|') ===
+      [b.prodotto, b.brand_preferito, b.formato].map(x => (x || '').toLowerCase().trim()).join('|');
+    const troppi = nuovi.map(a => controllaConfezioni(a.confezioni)).find(Boolean);
+    // senza catalogo (rete assente) non si può dire che un prodotto non esiste
+    const ignoto = !indiceSuggerimenti.length ? undefined : nuovi.find(a =>
+      !a.prodotto.split(/\s+/).some(p => p.length > 2 && cercaSuggerimenti(p, storicoProdotti, indiceSuggerimenti, 1).length));
+    const doppio = nuovi.find(a => articoli.some(b => uguale(a, b)));
+    if (troppi) segnala('troppo', troppi.messaggio);
+    else if (ignoto) segnala('sconosciuto', `«${ignoto.prodotto}» non è tra i prodotti che conosco: controlla che sia scritto bene.`);
+    else if (doppio) segnala('doppio', `«${doppio.prodotto}» era già in lista: ora c'è due volte.`);
+    else setAvviso(null);
+  };
+
   // ---- autocompletamento dell'inserimento manuale ----
   const [storicoProdotti, setStoricoProdotti] = useState<Suggerimento[]>(() => caricaStorico());
   const indiceSuggerimenti = useMemo(() => indiceCatalogo(catalogo), [catalogo]);
@@ -712,6 +766,8 @@ export default function App() {
 
   // Aggiunge un prodotto e prepara il campo per il successivo
   const aggiungiSingolo = (prodotto: string, marca: string | null, formato: string | null) => {
+    const quante = controllaConfezioni(nuoveConfezioni);
+    if (quante?.blocca) { segnala('quantita', quante.messaggio); return; }
     const item: Articolo = {
       id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
       prodotto,
@@ -720,6 +776,7 @@ export default function App() {
       formato
     };
     setArticoli(prev => [...prev, item]);
+    controllaAggiunti([item]);
     ricordaProdotto(prodotto, marca, formato);
     setStoricoProdotti(caricaStorico());
     setSuggerimentiAperti(false);
@@ -737,7 +794,10 @@ export default function App() {
   const aggiungiArticolo = (e: React.FormEvent) => {
     e.preventDefault();
     const text = nuovoProdotto.trim();
-    if (!text) return;
+    if (!text) { segnala('vuota', 'Scrivi il nome di un prodotto prima di premere +.'); return; }
+    if (!/\p{L}/u.test(text)) { segnala('sconosciuto', `«${text}» non è un prodotto: scrivi il nome, per esempio «latte».`); return; }
+    const quante = controllaConfezioni(nuoveConfezioni);
+    if (quante?.blocca) { segnala('quantita', quante.messaggio); return; }
 
     const parts = text.split(/(?:;\s*|\n+|\s+-\s+|,\s+|\.\s+(?!\d)|(?<!\d),)/).map(p => p.trim()).filter(Boolean);
     const uniqueParts = Array.from(new Set(parts.map(p => p.toLowerCase()))).map(low => parts.find(p => p.toLowerCase() === low)!);
@@ -752,6 +812,7 @@ export default function App() {
       }));
       setArticoli([...articoli, ...newItems]);
       alert(`Ho separato ${newItems.length} prodotti: ${uniqueParts.join(', ')}`);
+      controllaAggiunti(newItems);
     } else {
       const item: Articolo = {
         id: Date.now().toString(),
@@ -761,6 +822,7 @@ export default function App() {
         formato: nuovoFormato.trim() ? nuovoFormato.trim() : null
       };
       setArticoli([...articoli, item]);
+      controllaAggiunti([item]);
     }
     if (uniqueParts.length > 1) uniqueParts.forEach(prod => ricordaProdotto(prod, null, null));
     else ricordaProdotto(uniqueParts[0] || text, nuovoBrand.trim() || null, nuovoFormato.trim() || null);
@@ -848,6 +910,7 @@ export default function App() {
     setReviewingOcr(false);
     if (!nuovi.length) return;
     setArticoli(prev => [...prev, ...nuovi]);
+    controllaAggiunti(nuovi);
     nuovi.forEach(a => ricordaProdotto(a.prodotto, a.brand_preferito ?? null, a.formato ?? null));
     setStoricoProdotti(caricaStorico());
     setConfronti(null);
@@ -909,7 +972,7 @@ export default function App() {
   const avviaConfronto = (_forceRefresh = false, listaDaUsare?: Articolo[], mostra = false) => {
     const targetArticoli = listaDaUsare || articoli;
     if (!targetArticoli || targetArticoli.length === 0) {
-      alert('Aggiungi almeno un articolo alla lista della spesa.');
+      segnala('vuota', 'Aggiungi almeno un articolo alla lista della spesa.');
       return;
     }
     setLoadingCompare(true);
@@ -1176,6 +1239,15 @@ export default function App() {
               <span className="hidden sm:inline">{tema === 'scuro' ? 'Giorno' : 'Notte'}</span>
             </button>
             <button
+              onClick={cambiaModoBattute}
+              className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-xs flex items-center gap-1.5 transition text-white font-medium"
+              title="Battute romagnole: tocca per cambiare"
+              aria-label={`Battute romagnole: ${{ audio: 'audio e testo', testo: 'solo testo', spente: 'spente' }[modoBattute]}. Tocca per cambiare`}
+            >
+              {modoBattute === 'audio' ? <Volume2 className="w-4 h-4 text-amber-300" /> : modoBattute === 'testo' ? <MessageCircle className="w-4 h-4 text-amber-300" /> : <VolumeX className="w-4 h-4 text-amber-300" />}
+              <span className="hidden sm:inline">{{ audio: 'Battute', testo: 'Solo testo', spente: 'Spente' }[modoBattute]}</span>
+            </button>
+            <button
               onClick={() => setShowHistoryModal(true)}
               className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-xs flex items-center gap-1.5 transition text-white font-medium"
               title="Storico Liste"
@@ -1255,7 +1327,7 @@ export default function App() {
                 onChange={handleImageSelected}
               />
             </label>
-            <PulsanteDettatura onFrasi={riceviDettatura} disabilitato={loadingParse} />
+            <PulsanteDettatura onFrasi={riceviDettatura} onNonCapito={m => segnala('sconosciuto', m)} disabilitato={loadingParse} />
             {ocrErrorMessage && (
               <div className="p-4 bg-red-50 border border-red-200 rounded-2xl text-center space-y-2">
                 <p className="text-sm font-bold text-red-800">{ocrErrorMessage}</p>
@@ -1289,7 +1361,8 @@ export default function App() {
               Scrivi a mano
             </h3>
           </div>
-          <form onSubmit={aggiungiArticolo} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          {avviso?.tipo !== 'prezzo' && riquadroAvviso}
+          <form noValidate onSubmit={aggiungiArticolo} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
             <div className="sm:col-span-5 relative">
               <input
                 ref={prodottoInputRef}
@@ -1466,7 +1539,7 @@ export default function App() {
             <button
               ref={pulsanteConfrontaRef}
               onClick={() => avviaConfronto(false, undefined, true)}
-              disabled={loadingCompare || articoli.length === 0}
+              disabled={loadingCompare}
               className="w-full sm:w-auto bg-primario hover:bg-primario-scuro disabled:opacity-50 text-white font-bold px-6 py-3 rounded-2xl transition flex items-center justify-center gap-2 text-sm"
             >
               {loadingCompare ? (
@@ -1695,11 +1768,16 @@ export default function App() {
                                               defaultValue={entry ? entry.prezzo.toString().replace('.', ',') : ''}
                                               onBlur={e => {
                                                 const val = e.target.value.trim();
-                                                const cleanVal = val.replace(',', '.');
-                                                const num = parseFloat(cleanVal);
+                                                // vuoto o zero: toglie il prezzo; il resto deve essere un prezzo vero
+                                                const num = /^[0.,]*$/.test(val) ? 0 : leggiPrezzo(val);
+                                                if (num === null) {
+                                                  e.target.value = entry ? entry.prezzo.toString().replace('.', ',') : '';
+                                                  segnala('prezzo', `«${val}» non è un prezzo valido: scrivi per esempio 1,29.`);
+                                                  return;
+                                                }
                                                 if (entry ? num === entry.prezzo : !(num > 0)) return;
                                                 const updated = { ...manualPrices };
-                                                if (!isNaN(num) && num > 0) {
+                                                if (num > 0) {
                                                   updated[priceKey] = {
                                                     prezzo: num,
                                                     inOfferta: entry ? entry.inOfferta : false,
@@ -2388,6 +2466,9 @@ export default function App() {
           </button>
         </div>
       )}
+
+      {/* i prezzi si scrivono più in basso: lì l'avviso è sospeso */}
+      {avviso?.tipo === 'prezzo' && <div className="fixed top-20 inset-x-0 z-40 px-4"><div className="max-w-md mx-auto shadow-lg rounded-2xl">{riquadroAvviso}</div></div>}
 
       {/* OCR Review Modal: Controlla la lista */}
       {reviewingOcr && (

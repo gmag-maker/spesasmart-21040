@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Mic, Square } from 'lucide-react';
 import { avviaDettatura, dettaturaDisponibile, type Dettatura } from './dettatura';
+import { microfonoInAscolto } from './battute';
 
 interface Props {
   disabilitato?: boolean;
   /** Riceve le frasi dette; restituisce false se non contengono articoli. */
   onFrasi: (frasi: string[]) => boolean;
+  /** Ha sentito delle parole, ma nessun articolo. */
+  onNonCapito: (messaggio: string) => void;
 }
 
-export default function PulsanteDettatura({ disabilitato, onFrasi }: Props) {
+export default function PulsanteDettatura({ disabilitato, onFrasi, onNonCapito }: Props) {
   const [inAscolto, setInAscolto] = useState(false);
   const [frasi, setFrasi] = useState<string[]>([]);
   const [provvisorio, setProvvisorio] = useState('');
@@ -18,7 +21,7 @@ export default function PulsanteDettatura({ disabilitato, onFrasi }: Props) {
   onFrasiRef.current = onFrasi;
   const disponibile = dettaturaDisponibile();
 
-  useEffect(() => () => sessione.current?.annulla(), []);
+  useEffect(() => () => { sessione.current?.annulla(); microfonoInAscolto(false); }, []);
 
   const premi = () => {
     if (inAscolto) { sessione.current?.ferma(); return; }
@@ -26,15 +29,16 @@ export default function PulsanteDettatura({ disabilitato, onFrasi }: Props) {
     setProvvisorio('');
     setMessaggio('');
     setInAscolto(true);
+    microfonoInAscolto(true);
     sessione.current = avviaDettatura({
       suTesto: (f, p) => { setFrasi(f); setProvvisorio(p); },
       suFine: (f, errore) => {
         sessione.current = null;
         setInAscolto(false);
+        microfonoInAscolto(false);
         const capito = f.length > 0 && onFrasiRef.current(f);
-        setMessaggio(errore || (capito ? '' : f.length
-          ? `Ho sentito «${f.join(', ')}» ma non ho riconosciuto articoli: riprova.`
-          : 'Non ho sentito nulla: avvicinati al microfono e riprova.'));
+        setMessaggio(errore || (f.length ? '' : 'Non ho sentito nulla: avvicinati al microfono e riprova.'));
+        if (!errore && f.length && !capito) onNonCapito(`Ho sentito «${f.join(', ')}» ma non ho riconosciuto articoli: riprova.`);
       }
     });
   };
