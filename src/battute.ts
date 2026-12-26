@@ -18,7 +18,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Sorbole, che lista! Bianca come un turista il primo giorno di mare!',
     'Mo cosa fai, digiuni? Scrivi due cosine, va là, che ti vedo sciupato!',
     'Oh, burdèl! A panza pina us rasona mei: e tu qui non hai messo gnint!',
-    'Mo sa vut? Se non scrivi, io non indovino! Bota sò qualcosa, dai!'
+    'Mo sa vut? Se non scrivi, io non indovino! Bota sò qualcosa, dai!',
+    'Mo an gh\'è gnint! La burasca dla Madona l\'à purtè vì enca la lèsta!'
   ],
   sconosciuto: [
     'Mo cos\'è sta roba? Sono trent\'anni che faccio la bagnina, e questa a riva non è mai arrivata!',
@@ -32,7 +33,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Boh! Questo non lo conosce nessuno, neanche il bagnino del bagno accanto!',
     'Oh, burdèl, parla come mangi! Scrivi pane, latte, piadina: roba così!',
     'Mo che nome è? Sembra un ombrellone svedese da montare!',
-    'Oci, burdèl! Questa parola qui non la capisce neanche la mia nonna!'
+    'Oci, burdèl! Questa parola qui non la capisce neanche la mia nonna!',
+    'Mo sa vut, burdèl? An ò capì gnint! Riscrivi, dai!'
   ],
   quantita: [
     'E allora cosa lo compri a fare? Per guardarlo sullo scaffale?',
@@ -45,7 +47,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Oh, pataca! Quel numero lì non esiste neanche alla tombola di Ferragosto!',
     'Dimmi quanti: uno, due, tre? Non è mica un esame, va là!',
     'Gnint quantità, gnint spesa! Da uno in su, che partiamo!',
-    'Bota sò un numero, dai! Uno, due, quel che vuoi, ma intero!'
+    'Bota sò un numero, dai! Uno, due, quel che vuoi, ma intero!',
+    'A panza pina us rasona mei! Bota sò qualcosa, burdèl!'
   ],
   troppo: [
     'Ma chi viene a cena, tutta la Romagna? Potevi dirmelo, che mi mettevo in ghingheri!',
@@ -60,7 +63,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Oh, pataca! Hai la mano pesante, o ti si è incantato il dito?',
     'Con una spesa così, burdèl, il supermercato ti intitola una corsia!',
     'Oci, burdèl! Va bene che a panza pina us rasona mei, ma qui si scoppia!',
-    'Mo a vut nenca il resto del negozio? Lascia qualcosa agli altri!'
+    'Mo a vut nenca il resto del negozio? Lascia qualcosa agli altri!',
+    'Oci, burdèl! An magnè tròp caplèt! Ogni quantità ha un limite!'
   ],
   prezzo: [
     'Mo che prezzo è? Neanche al mercato, dopo due ore di trattativa!',
@@ -73,7 +77,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Sorbole! A questo prezzo voglio anche il caffè e due chiacchiere!',
     'Oh, burdèl! Il prezzo mettilo giusto, che l\'Ersilia ha l\'occhio di falco!',
     'Mo va là! Un prezzo così non l\'ho visto neanche quando c\'era la lira!',
-    'Oci al prezzo, burdèl! Se è giusto quello, offro io la piadina a tutti!'
+    'Oci al prezzo, burdèl! Se è giusto quello, offro io la piadina a tutti!',
+    'L\'è bèl cumè e\' cul dla padèla! Questo prezzo non lo voglio neanche vedere!'
   ],
   doppio: [
     'Oh, questo l\'hai già messo! Fai la scorta per il letargo?',
@@ -85,7 +90,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Mo l\'hai già detto! Fai come mio zio, che racconta sempre la stessa barzelletta!',
     'Oh, burdèl, ci vedi doppio? Vieni all\'ombra e bevi un po\' d\'acqua!',
     'Questo c\'è già, pataca! Uno basta, che poi scade!',
-    'Mo a vut nenca il terzo? Questo in lista c\'è già!'
+    'Mo a vut nenca il terzo? Questo in lista c\'è già!',
+    'L\'acqua la fa mèl, e e\' ven e\' fa cantè! E tu, cosa hai bevuto?'
   ],
   generico: [
     'Tranquillo, ti ha visto solo l\'Ersilia. E l\'Ersilia lo racconta a tutta la spiaggia!',
@@ -99,7 +105,8 @@ export const BATTUTE: Record<TipoErrore, string[]> = {
     'Mo cosa combini? Ti lascio solo un minuto e mi fai un pataccone!',
     'Va là, va là! L\'Ersilia ha ripescato di peggio, e senza salvagente!',
     'L\'acqua la fa mèl, e il vino fa cantè! Tu cosa hai bevuto, burdèl?',
-    'Oci, che sbagli! Mangia qualcosa: a panza pina us rasona mei!'
+    'Oci, che sbagli! Mangia qualcosa: a panza pina us rasona mei!',
+    'A s\'avdem, burdèl! A salut! Ma prima, correggi la lista!'
   ]
 };
 
