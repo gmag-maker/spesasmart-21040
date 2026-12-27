@@ -1,13 +1,13 @@
-# Rapporto raccolta prezzi — 27/12/2026, 15:04:10
+# Rapporto raccolta prezzi — 27/12/2026, 20:15:31
 
 | Insegna | Stato | Prodotti | In offerta | Ricerche | Pagine | Secondi |
 |---|---|---|---|---|---|---|
 | Esselunga | errore | 0 | 0 | 0 | 1 | 203 |
 | Penny | vuoto | 0 | 0 | 0 | 1 | 1 |
-| MD | ok | 346 | 247 | 0 | 2 | 11 |
-| Unes / U2 | ok | 295 | 288 | 0 | 1 | 35 |
-| Iper La grande i | ok | 573 | 298 | 0 | 7 | 56 |
-| Eurospin | ok | 248 | 206 | 0 | 22 | 88 |
+| MD | ok | 346 | 247 | 0 | 2 | 13 |
+| Unes / U2 | ok | 295 | 288 | 0 | 1 | 37 |
+| Iper La grande i | ok | 573 | 298 | 0 | 7 | 59 |
+| Eurospin | ok | 248 | 206 | 0 | 22 | 92 |
 
 Totale prodotti nel catalogo: 3795
 
