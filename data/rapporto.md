@@ -1,15 +1,15 @@
-# Rapporto raccolta prezzi — 30/12/2026, 13:00:16
+# Rapporto raccolta prezzi — 30/12/2026, 15:49:16
 
 | Insegna | Stato | Prodotti | In offerta | Ricerche | Pagine | Secondi |
 |---|---|---|---|---|---|---|
 | Esselunga | errore | 0 | 0 | 0 | 1 | 203 |
 | Penny | ok | 64 | 36 | 0 | 1 | 1 |
-| MD | ok | 228 | 159 | 0 | 2 | 9 |
-| Unes / U2 | ok | 42 | 41 | 0 | 1 | 8 |
-| Iper La grande i | ok | 725 | 379 | 0 | 9 | 66 |
-| Eurospin | ok | 263 | 219 | 0 | 23 | 72 |
+| MD | ok | 228 | 159 | 0 | 2 | 11 |
+| Unes / U2 | ok | 42 | 41 | 0 | 1 | 10 |
+| Iper La grande i | ok | 708 | 367 | 0 | 9 | 69 |
+| Eurospin | ok | 263 | 219 | 0 | 23 | 98 |
 
-Totale prodotti nel catalogo: 4023
+Totale prodotti nel catalogo: 4018
 
 ## Esselunga
 - ERRORE: scaricamento https://www.esselunga.it/it-it/promozioni/volantini.esselunga-di-venegono-venegono-inferiore.ven.html: apiRequestContext.get: Timeout 90000ms exceeded.
@@ -21,7 +21,7 @@ Totale prodotti nel catalogo: 4023
 
 | Pagina | HTTP | Titolo | Testo (car.) | Prodotti |
 |---|---|---|---|---|
-| https://www.penny.it/offerte | 200 |  | 750901 | 64 |
+| https://www.penny.it/offerte | 200 |  | 750613 | 64 |
 
 ## MD
 
@@ -42,7 +42,7 @@ Totale prodotti nel catalogo: 4023
 |---|---|---|---|---|
 | https://volantini.iper.it/punti-vendita/iper-varese/ | 200 | Volantino Iper - Offerte e promozioni | 4731 | 40 |
 | https://volantini.iper.it/punti-vendita/iper-varese/promozioni/natale-di-convenienza-1-26/ | 200 | Volantino Iper - Offerte e promozioni | 5000 | 313 |
-| https://volantini.iper.it/punti-vendita/iper-varese/promozioni/sconti-in-partenza-1-26/ | 200 | Volantino Iper - Offerte e promozioni | 5000 | 158 |
+| https://volantini.iper.it/punti-vendita/iper-varese/promozioni/sconti-in-partenza-1-26/ | 200 | Volantino Iper - Offerte e promozioni | 5000 | 141 |
 | https://cataloghi.iper.it/punti-vendita/iper-varese/promozioni/menu-delle-feste-1-26 | 200 | Catalogo | 5000 | 155 |
 | https://cataloghi.iper.it/punti-vendita/iper-varese/promozioni/fiera-del-bianco-1-26 | 200 | Catalogo | 5000 | 96 |
 
